@@ -5,19 +5,34 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Database;
+use App\Services\EmailNotificationService;
+use App\Services\WorkdayService;
+use DateTimeImmutable;
+use DomainException;
 use PDO;
+use Throwable;
 
 /**
- * Tầng truy vấn dữ liệu Mượn trả sách & Báo cáo thống kê (Loan Repository)
- * Tuân thủ 100% Prepared Statements qua PDO theo Rule 8, 9, 11 (AGENTS.md)
+ * Tầng truy vấn dữ liệu Mượn trả sách, Gia hạn & Báo cáo thống kê (Loan Repository)
+ * Tuân thủ 100% Prepared Statements qua PDO, Row-level locking SELECT ... FOR UPDATE
  */
 class LoanRepository
 {
     private PDO $db;
+    private SettingsRepository $settingsRepo;
+    private WorkdayService $workdayService;
+    private EmailNotificationService $emailService;
 
-    public function __construct(?PDO $db = null)
-    {
+    public function __construct(
+        ?PDO $db = null,
+        ?SettingsRepository $settingsRepo = null,
+        ?WorkdayService $workdayService = null,
+        ?EmailNotificationService $emailService = null
+    ) {
         $this->db = $db ?? Database::getConnection();
+        $this->settingsRepo = $settingsRepo ?? new SettingsRepository($this->db);
+        $this->workdayService = $workdayService ?? new WorkdayService($this->settingsRepo);
+        $this->emailService = $emailService ?? new EmailNotificationService($this->db);
     }
 
     /**
@@ -30,11 +45,13 @@ class LoanRepository
                     ds.`id_dau_sach`,
                     ds.`tieu_de` AS `title`,
                     GROUP_CONCAT(DISTINCT tg.`ten_tac_gia` SEPARATOR ', ') AS `author`,
+                    ctm.`id` AS `detail_id`,
                     ctm.`id_cuon_sach`,
                     ctm.`ngay_muon`,
                     ctm.`han_tra`,
                     ctm.`ngay_tra_thuc_te`,
                     ctm.`trang_thai`,
+                    ctm.`so_lan_gia_han`,
                     CASE 
                         WHEN ctm.`trang_thai` = 'DangMuon' AND ctm.`han_tra` < CURDATE() THEN 1
                         ELSE 0
@@ -46,7 +63,7 @@ class LoanRepository
                 LEFT JOIN `tac_gia_sach` tgs ON ds.`id_dau_sach` = tgs.`id_dau_sach`
                 LEFT JOIN `tac_gia` tg ON tgs.`id_tac_gia` = tg.`id`
                 WHERE pm.`id_nguoi_dung` = :user_id
-                GROUP BY ctm.`id`, pm.`ma_phieu`, ds.`id_dau_sach`, ds.`tieu_de`, ctm.`id_cuon_sach`, ctm.`ngay_muon`, ctm.`han_tra`, ctm.`ngay_tra_thuc_te`, ctm.`trang_thai`
+                GROUP BY ctm.`id`, pm.`ma_phieu`, ds.`id_dau_sach`, ds.`tieu_de`, ctm.`id_cuon_sach`, ctm.`ngay_muon`, ctm.`han_tra`, ctm.`ngay_tra_thuc_te`, ctm.`trang_thai`, ctm.`so_lan_gia_han`
                 ORDER BY ctm.`id` DESC";
 
         $stmt = $this->db->prepare($sql);
@@ -71,14 +88,20 @@ class LoanRepository
                 default => $row['trang_thai']
             };
 
+            $canRenew = ($row['trang_thai'] === 'DangMuon' && !$isOverdue && (int)$row['so_lan_gia_han'] === 0);
+
             $formatted = [
+                'detail_id' => (int)$row['detail_id'],
                 'title' => $row['title'],
                 'author' => $row['author'] ?: 'Chưa rõ',
+                'copy_id' => $row['id_cuon_sach'],
                 'borrowed' => $borrowedStr,
                 'due' => $dueStr,
                 'status' => $statusText,
                 'returned' => $returnedStr,
                 'overdue' => $isOverdue,
+                'can_renew' => $canRenew,
+                'renewal_count' => (int)$row['so_lan_gia_han'],
             ];
 
             if ($row['trang_thai'] === 'DangMuon' || $row['trang_thai'] === 'ChoNhan') {
@@ -139,40 +162,81 @@ class LoanRepository
     }
 
     /**
+     * Thêm sách vào danh sách yêu thích
+     */
+    public function addFavorite(int $userId, string $bookTitleId): bool
+    {
+        $stmt = $this->db->prepare(
+            "INSERT IGNORE INTO `sach_yeu_thich` (`id_nguoi_dung`, `id_dau_sach`, `ngay_them`)
+             VALUES (:user_id, :book_id, NOW())"
+        );
+        return $stmt->execute([':user_id' => $userId, ':book_id' => $bookTitleId]);
+    }
+
+    /**
+     * Xóa sách khỏi danh sách yêu thích
+     */
+    public function removeFavorite(int $userId, string $bookTitleId): bool
+    {
+        $stmt = $this->db->prepare(
+            "DELETE FROM `sach_yeu_thich` WHERE `id_nguoi_dung` = :user_id AND `id_dau_sach` = :book_id"
+        );
+        return $stmt->execute([':user_id' => $userId, ':book_id' => $bookTitleId]);
+    }
+
+    /**
      * Lấy danh sách phiếu mượn chờ xử lý cho Quầy mượn trả (/librarian/counter)
      */
-    public function getCounterLoans(): array
+    public function getCounterLoans(?string $searchMSSV = null): array
     {
+        $where = "WHERE pm.`trang_thai` IN ('ChoDuyet', 'DaDuyet')";
+        $params = [];
+
+        if (!empty($searchMSSV)) {
+            $where .= " AND (hs.`mssv` = :mssv OR tk.`email` LIKE :email_like OR hs.`ho_ten` LIKE :name_like)";
+            $params[':mssv'] = trim($searchMSSV);
+            $params[':email_like'] = '%' . trim($searchMSSV) . '%';
+            $params[':name_like'] = '%' . trim($searchMSSV) . '%';
+        }
+
         $sql = "SELECT 
+                    pm.`id` AS `loan_id`,
                     pm.`ma_phieu`,
+                    pm.`id_nguoi_dung`,
                     COALESCE(hs.`mssv`, CONCAT('ND', tk.`id_tai_khoan`)) AS `student_code`,
                     COALESCE(hs.`ho_ten`, tk.`email`) AS `student_name`,
+                    tk.`id_vai_tro`,
                     ds.`tieu_de` AS `book_title`,
                     cs.`id_cuon_sach` AS `book_copy`,
+                    ctm.`id` AS `detail_id`,
                     ctm.`han_tra`,
                     ctm.`trang_thai`,
-                    pm.`ngay_dang_ky`
+                    pm.`ngay_dang_ky`,
+                    CASE 
+                        WHEN ctm.`trang_thai` = 'DangMuon' AND ctm.`han_tra` < CURDATE() 
+                        THEN DATEDIFF(CURDATE(), ctm.`han_tra`)
+                        ELSE 0 
+                    END AS `overdue_days`
                 FROM `phieu_muon` pm
                 INNER JOIN `tai_khoan` tk ON pm.`id_nguoi_dung` = tk.`id_tai_khoan`
                 LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
                 INNER JOIN `chi_tiet_muon` ctm ON pm.`id` = ctm.`id_phieu_muon`
                 INNER JOIN `cuon_sach` cs ON ctm.`id_cuon_sach` = cs.`id_cuon_sach`
                 INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
-                WHERE pm.`trang_thai` IN ('ChoDuyet', 'DaDuyet')
+                {$where}
                 ORDER BY pm.`ngay_dang_ky` DESC
-                LIMIT 20";
+                LIMIT 50";
 
-        $stmt = $this->db->query($sql);
-        return $stmt ? ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [];
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
     /**
-     * Tổng hợp báo cáo số liệu mượn và trả theo các mốc thời gian cho /librarian/reports
-     * Đã tối ưu hóa loại bỏ hoàn toàn lỗi N+1 queries (chỉ chạy 2 batch aggregate query thay vì 30 query lặp)
+     * Báo cáo tổng hợp số liệu mượn và trả theo ngày
      */
     public function getReportsSummary(): array
     {
-        // Thu thập các mốc ngày có hoạt động mượn hoặc trả thực tế từ CSDL
         $datesStmt = $this->db->query("
             SELECT DISTINCT `ngay_muon` AS `dt` FROM `chi_tiet_muon` WHERE `ngay_muon` IS NOT NULL
             UNION
@@ -180,7 +244,6 @@ class LoanRepository
         ");
         $existingDates = $datesStmt ? ($datesStmt->fetchAll(PDO::FETCH_COLUMN) ?: []) : [];
 
-        // Đảm bảo luôn có các mốc tham chiếu gần nhất
         $standardOffsets = [0, -1, -7, -20, -35, -100, -365];
         foreach ($standardOffsets as $off) {
             $d = date('Y-m-d', strtotime("{$off} days"));
@@ -189,7 +252,6 @@ class LoanRepository
             }
         }
 
-        // Sắp xếp ngày giảm dần
         rsort($existingDates);
         $topDates = array_slice($existingDates, 0, 15);
 
@@ -197,7 +259,6 @@ class LoanRepository
             return [];
         }
 
-        // Truy vấn gộp (Batch Aggregation) thay cho vòng lặp lồng nhau
         $placeholders = implode(',', array_fill(0, count($topDates), '?'));
 
         $borrowSql = "SELECT `ngay_muon` AS `dt`, COUNT(*) AS `cnt` 
@@ -234,7 +295,7 @@ class LoanRepository
     }
 
     /**
-     * Kiểm tra số lượng sách đang mượn của một độc giả (Tối đa 3 cuốn theo Rule 19)
+     * Đếm số cuốn sách đang mượn của một độc giả
      */
     public function getActiveLoansCount(int $userId): int
     {
@@ -250,7 +311,7 @@ class LoanRepository
     }
 
     /**
-     * Kiểm tra xem độc giả có cuốn sách nào đang bị quá hạn không
+     * Kiểm tra độc giả có sách quá hạn chưa trả không
      */
     public function hasOverdueLoans(int $userId): bool
     {
@@ -267,45 +328,68 @@ class LoanRepository
     }
 
     /**
-     * Tạo phiếu mượn và chi tiết mượn sách mới (Rule 19, 20, 22)
-     * - Khóa bản ghi cuốn sách bằng SELECT ... FOR UPDATE
-     * - Ngăn chặn mượn vượt quá 3 cuốn
-     * - Ngăn chặn mượn trùng cuốn sách đang có người mượn
-     * - Tính hạn trả chuẩn 14 ngày
+     * Lập phiếu mượn sách trực tiếp tại quầy hoặc từ hệ thống
+     * Hỗ trợ cấu hình ngày mượn (mặc định 30 ngày, tối đa 45 ngày)
+     * Tự động điều chỉnh nếu hạn trả rơi vào Thứ 7 hoặc Chủ nhật (lùi về Thứ 6 trước đó)
+     * Tăng số lần mượn (so_lan_muon) của cuốn sách
      */
-    public function createLoan(int $userId, string $copyId, int $durationDays = 14, ?int $librarianId = null): array
-    {
+    public function createLoan(
+        int $userId,
+        string $copyId,
+        int $durationDays = 30,
+        ?int $librarianId = null,
+        ?string $manualDueDate = null
+    ): array {
         $ownsTx = !$this->db->inTransaction();
         if ($ownsTx) {
             $this->db->beginTransaction();
         }
 
         try {
-            // 1. Kiểm tra tài khoản sinh viên
-            $userStmt = $this->db->prepare("SELECT `id_tai_khoan`, `trang_thai` FROM `tai_khoan` WHERE `id_tai_khoan` = :id");
+            // 1. Kiểm tra tài khoản
+            $userStmt = $this->db->prepare(
+                "SELECT tk.`id_tai_khoan`, tk.`email`, tk.`trang_thai`, tk.`id_vai_tro`,
+                        hs.`ho_ten`, hs.`mssv`, hs.`trang_thai_hoc`, hs.`ngay_het_han_hoc`, hs.`ngay_nhap_hoc`
+                 FROM `tai_khoan` tk
+                 LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
+                 WHERE tk.`id_tai_khoan` = :id"
+            );
             $userStmt->execute([':id' => $userId]);
             $user = $userStmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$user) {
-                throw new \DomainException('Tài khoản sinh viên không tồn tại.');
+                throw new DomainException('Tài khoản người dùng không tồn tại.');
             }
             if ($user['trang_thai'] !== 'HoatDong') {
-                throw new \DomainException('Tài khoản sinh viên chưa được kích hoạt hoặc đang bị tạm khóa.');
+                throw new DomainException('Tài khoản chưa được kích hoạt hoặc đang bị tạm khóa.');
             }
 
-            // 2. Kiểm tra giới hạn mượn (Borrow Limit Violation - tối đa 3 cuốn)
-            if ($this->getActiveLoansCount($userId) >= 3) {
-                throw new \DomainException('Độc giả đã mượn tối đa 3 cuốn sách theo quy chế thư viện.');
+            // Sinh viên (id_vai_tro = 3) phải kiểm tra thời hạn học tập
+            if ((int)$user['id_vai_tro'] === 3) {
+                if ($user['trang_thai_hoc'] === 'HetHan') {
+                    throw new DomainException('Tài khoản sinh viên đã hết thời hạn đào tạo (4 năm). Không thể mượn sách mới.');
+                }
+                if (!empty($user['ngay_het_han_hoc']) && strtotime($user['ngay_het_han_hoc']) < time()) {
+                    throw new DomainException('Thời hạn học tập của sinh viên đã kết thúc.');
+                }
+            }
+
+            // 2. Kiểm tra giới hạn mượn (Giảng viên được miễn hoặc giới hạn riêng, sinh viên tối đa theo cấu hình)
+            $isLecturer = ((int)$user['id_vai_tro'] === 4);
+            $maxLoans = $isLecturer ? 10 : (int)$this->settingsRepo->get('max_concurrent_loans', 3);
+
+            if ($this->getActiveLoansCount($userId) >= $maxLoans) {
+                throw new DomainException("Độc giả đã mượn tối đa {$maxLoans} cuốn sách theo quy định.");
             }
 
             // 3. Kiểm tra sách quá hạn
             if ($this->hasOverdueLoans($userId)) {
-                throw new \DomainException('Độc giả có sách quá hạn chưa hoàn trả. Vui lòng thanh toán và trả sách trước khi mượn tiếp.');
+                throw new DomainException('Độc giả có sách quá hạn chưa hoàn trả. Vui lòng thanh toán và trả sách trước khi mượn tiếp.');
             }
 
-            // 4. Khóa và kiểm tra cuốn sách (SELECT ... FOR UPDATE chống Race Condition / Duplicate Active Loan)
+            // 4. Khóa và kiểm tra cuốn sách (SELECT ... FOR UPDATE)
             $copyStmt = $this->db->prepare(
-                "SELECT `id_cuon_sach`, `id_dau_sach`, `trang_thai` 
+                "SELECT `id_cuon_sach`, `id_dau_sach`, `trang_thai`, `ngay_tra_gan_nhat`, `nguoi_tra_gan_nhat_id`
                  FROM `cuon_sach` 
                  WHERE `id_cuon_sach` = :copy_id 
                  FOR UPDATE"
@@ -314,61 +398,104 @@ class LoanRepository
             $copy = $copyStmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$copy) {
-                throw new \DomainException("Không tìm thấy cuốn sách có mã {$copyId}.");
-            }
-            if ($copy['trang_thai'] !== 'SanSang') {
-                throw new \DomainException("Cuốn sách {$copyId} hiện không sẵn sàng cho mượn (Trạng thái: {$copy['trang_thai']}).");
+                throw new DomainException("Không tìm thấy cuốn sách có mã {$copyId}.");
             }
 
-            // 5. Kiểm tra ràng buộc không có giao dịch mượn dở dang của cuốn sách này
+            // Kiểm tra trạng thái cuốn sách
+            if ($copy['trang_thai'] !== 'SanSang' && $copy['trang_thai'] !== 'DangGiu') {
+                throw new DomainException("Cuốn sách {$copyId} hiện không sẵn sàng cho mượn (Trạng thái: {$copy['trang_thai']}).");
+            }
+
+            // Nếu đang trong thời gian chờ 30 phút sau khi trả, chỉ người vừa trả mới được mượn
+            $delayMinutes = (int)$this->settingsRepo->get('returned_book_notice_delay_minutes', 30);
+            if (!empty($copy['ngay_tra_gan_nhat'])) {
+                $releasedAt = strtotime($copy['ngay_tra_gan_nhat']) + ($delayMinutes * 60);
+                if (time() < $releasedAt && (int)$copy['nguoi_tra_gan_nhat_id'] !== $userId) {
+                    throw new DomainException("Cuốn sách đang trong thời gian chờ độc quyền 30 phút dành cho người vừa trả. Vui lòng chọn cuốn khác hoặc chờ đến " . date('H:i:s', $releasedAt));
+                }
+            }
+
+            // 5. Kiểm tra giao dịch mượn dở dang
             $activeLoanStmt = $this->db->prepare(
                 "SELECT COUNT(*) FROM `chi_tiet_muon` 
                  WHERE `id_cuon_sach` = :copy_id AND `trang_thai` IN ('DangMuon', 'ChoNhan')"
             );
             $activeLoanStmt->execute([':copy_id' => $copyId]);
             if (((int)$activeLoanStmt->fetchColumn()) > 0) {
-                throw new \DomainException("Cuốn sách {$copyId} đang có giao dịch mượn chưa hoàn tất.");
+                throw new DomainException("Cuốn sách {$copyId} đang có giao dịch mượn chưa hoàn tất.");
             }
 
-            // 6. Tạo phiếu mượn
-            $loanCode = 'PM-' . strtoupper(bin2hex(random_bytes(6)));
-            if ($librarianId !== null) {
-                $createPmStmt = $this->db->prepare(
-                    "INSERT INTO `phieu_muon` (`ma_phieu`, `id_nguoi_dung`, `id_can_bo`, `ngay_dang_ky`, `ngay_duyet`, `trang_thai`, `ghi_chu`)
-                     VALUES (:code, :user_id, :staff_id, NOW(), NOW(), 'DaDuyet', 'Mượn trực tiếp tại quầy')"
-                );
-                $createPmStmt->bindValue(':code', $loanCode, PDO::PARAM_STR);
-                $createPmStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
-                $createPmStmt->bindValue(':staff_id', $librarianId, PDO::PARAM_INT);
-            } else {
-                $createPmStmt = $this->db->prepare(
-                    "INSERT INTO `phieu_muon` (`ma_phieu`, `id_nguoi_dung`, `ngay_dang_ky`, `ngay_duyet`, `trang_thai`, `ghi_chu`)
-                     VALUES (:code, :user_id, NOW(), NOW(), 'DaDuyet', 'Mượn trực tiếp tại quầy')"
-                );
-                $createPmStmt->bindValue(':code', $loanCode, PDO::PARAM_STR);
-                $createPmStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            // 6. Tính toán hạn trả:
+            // Giới hạn thời gian: mặc định từ cấu hình (default_loan_days = 30), tối đa (max_loan_days = 45)
+            $maxLoanDays = (int)$this->settingsRepo->get('max_loan_days', 45);
+            if ($durationDays > $maxLoanDays) {
+                $durationDays = $maxLoanDays;
             }
-            $createPmStmt->execute();
+
+            if (!empty($manualDueDate)) {
+                $dueDateTime = new DateTimeImmutable($manualDueDate);
+            } else {
+                $dueDateTime = new DateTimeImmutable("+{$durationDays} days");
+            }
+
+            // Không cho phép chọn hạn trả vào Thứ 7 hoặc Chủ nhật (hoặc tự động lùi về Thứ 6 trước đó)
+            if ($this->workdayService->isWeekend($dueDateTime)) {
+                $dueDateTime = $this->workdayService->adjustDueDateWeekend($dueDateTime);
+            }
+            $finalDueDate = $dueDateTime->format('Y-m-d');
+
+            // 7. Tạo phiếu mượn (phieu_muon)
+            $loanCode = 'PM-' . strtoupper(bin2hex(random_bytes(6)));
+            $createPmStmt = $this->db->prepare(
+                "INSERT INTO `phieu_muon` (`ma_phieu`, `id_nguoi_dung`, `id_can_bo`, `ngay_dang_ky`, `ngay_duyet`, `trang_thai`, `ghi_chu`)
+                 VALUES (:code, :user_id, :staff_id, NOW(), NOW(), 'DaDuyet', :note)"
+            );
+            $note = $isLecturer ? 'Mượn ưu tiên Giảng viên' : 'Mượn trực tiếp tại quầy';
+            $createPmStmt->execute([
+                ':code' => $loanCode,
+                ':user_id' => $userId,
+                ':staff_id' => $librarianId,
+                ':note' => $note,
+            ]);
             $pmId = (int)$this->db->lastInsertId();
 
-            // 7. Tạo chi tiết mượn (Hạn trả chuẩn: 14 ngày)
-            $dueDate = date('Y-m-d', strtotime("+{$durationDays} days"));
+            // 8. Tạo chi tiết mượn (chi_tiet_muon)
             $createCtmStmt = $this->db->prepare(
-                "INSERT INTO `chi_tiet_muon` (`id_phieu_muon`, `id_cuon_sach`, `ngay_muon`, `han_tra`, `trang_thai`, `ghi_chu`)
-                 VALUES (:pm_id, :copy_id, CURDATE(), :due_date, 'DangMuon', 'Mượn 14 ngày')"
+                "INSERT INTO `chi_tiet_muon` (`id_phieu_muon`, `id_cuon_sach`, `ngay_muon`, `han_tra`, `han_tra_goc`, `trang_thai`, `ghi_chu`)
+                 VALUES (:pm_id, :copy_id, CURDATE(), :due_date, :due_date_goc, 'DangMuon', :note)"
             );
             $createCtmStmt->execute([
                 ':pm_id' => $pmId,
                 ':copy_id' => $copyId,
-                ':due_date' => $dueDate,
+                ':due_date' => $finalDueDate,
+                ':due_date_goc' => $finalDueDate,
+                ':note' => "Thời hạn mượn: {$durationDays} ngày",
             ]);
             $ctmId = (int)$this->db->lastInsertId();
 
-            // 8. Cập nhật trạng thái cuốn sách thành 'DangMuon'
+            // 9. Cập nhật cuốn sách: trang_thai = 'DangMuon', tăng so_lan_muon
             $updateCopyStmt = $this->db->prepare(
-                "UPDATE `cuon_sach` SET `trang_thai` = 'DangMuon' WHERE `id_cuon_sach` = :copy_id"
+                "UPDATE `cuon_sach` 
+                 SET `trang_thai` = 'DangMuon', 
+                     `so_lan_muon` = `so_lan_muon` + 1,
+                     `ngay_tra_gan_nhat` = NULL,
+                     `nguoi_tra_gan_nhat_id` = NULL
+                 WHERE `id_cuon_sach` = :copy_id"
             );
             $updateCopyStmt->execute([':copy_id' => $copyId]);
+
+            // 10. Gửi thông báo xác nhận mượn
+            $bookStmt = $this->db->prepare("SELECT `tieu_de` FROM `dau_sach` WHERE `id_dau_sach` = :id");
+            $bookStmt->execute([':id' => $copy['id_dau_sach']]);
+            $bookTitle = $bookStmt->fetchColumn() ?: $copy['id_dau_sach'];
+
+            $this->emailService->createNotification(
+                $userId,
+                'Lập phiếu mượn sách thành công',
+                "Bạn đã mượn thành công cuốn sách '{$bookTitle}' (Mã cuốn: {$copyId}). Hạn hoàn trả: " . date('d/m/Y', strtotime($finalDueDate)),
+                'MuonSach',
+                '/profile'
+            );
 
             if ($ownsTx) {
                 $this->db->commit();
@@ -380,9 +507,9 @@ class LoanRepository
                 'detail_id' => $ctmId,
                 'code' => $loanCode,
                 'copy_id' => $copyId,
-                'due_date' => $dueDate,
+                'due_date' => $finalDueDate,
             ];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if ($ownsTx && $this->db->inTransaction()) {
                 $this->db->rollBack();
             }
@@ -391,10 +518,70 @@ class LoanRepository
     }
 
     /**
-     * Xử lý trả sách và tính phí trễ hạn nếu có (Rule 21: Invalid Book Return)
+     * Lập phiếu mượn từ Yêu cầu giữ sách có sẵn
      */
-    public function returnBook(int $detailId, ?int $librarianId = null): array
+    public function createLoanFromReservation(int $reservationId, int $librarianId, ?int $durationDays = null): array
     {
+        $ownsTx = !$this->db->inTransaction();
+        if ($ownsTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT * FROM `yeu_cau_giu_sach` WHERE `id` = :id FOR UPDATE"
+            );
+            $stmt->execute([':id' => $reservationId]);
+            $hold = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$hold) {
+                throw new DomainException('Không tìm thấy yêu cầu giữ sách.');
+            }
+            if ($hold['trang_thai'] !== 'ChoNhan') {
+                throw new DomainException("Yêu cầu này không ở trạng thái Chờ nhận (Trạng thái hiện tại: {$hold['trang_thai']}).");
+            }
+            if (strtotime($hold['thoi_gian_het_han']) < time()) {
+                throw new DomainException('Yêu cầu giữ sách đã quá hạn nhận. Vui lòng giải phóng và tạo yêu cầu mới.');
+            }
+
+            $userId = (int)$hold['id_nguoi_dung'];
+            $copyId = (string)$hold['id_cuon_sach'];
+
+            // Lập phiếu mượn
+            $days = $durationDays ?? (int)$this->settingsRepo->get('default_loan_days', 30);
+            $loanResult = $this->createLoan($userId, $copyId, $days, $librarianId);
+
+            // Cập nhật trạng thái yêu cầu giữ sách sang 'DaNhan'
+            $updateHold = $this->db->prepare(
+                "UPDATE `yeu_cau_giu_sach` 
+                 SET `trang_thai` = 'DaNhan', `thoi_gian_nhan` = NOW(), `id_can_bo_xu_ly` = :staff_id 
+                 WHERE `id` = :id"
+            );
+            $updateHold->execute([':staff_id' => $librarianId, ':id' => $reservationId]);
+
+            if ($ownsTx) {
+                $this->db->commit();
+            }
+
+            $loanResult['reservation_id'] = $reservationId;
+            return $loanResult;
+        } catch (Throwable $e) {
+            if ($ownsTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Xử lý trả sách, ghi nhận hư hỏng/mất, phạt quá hạn và kích hoạt thời gian chờ 30 phút
+     */
+    public function returnBook(
+        int $detailId,
+        ?int $librarianId = null,
+        string $condition = 'SanSang',
+        ?string $reason = null
+    ): array {
         $ownsTx = !$this->db->inTransaction();
         if ($ownsTx) {
             $this->db->beginTransaction();
@@ -403,9 +590,11 @@ class LoanRepository
         try {
             // 1. Khóa bản ghi chi tiết mượn
             $stmt = $this->db->prepare(
-                "SELECT ctm.*, pm.`id_nguoi_dung` 
+                "SELECT ctm.*, pm.`id_nguoi_dung`, pm.`ma_phieu`, cs.`id_dau_sach`, ds.`tieu_de`
                  FROM `chi_tiet_muon` ctm
                  INNER JOIN `phieu_muon` pm ON ctm.`id_phieu_muon` = pm.`id`
+                 INNER JOIN `cuon_sach` cs ON ctm.`id_cuon_sach` = cs.`id_cuon_sach`
+                 INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
                  WHERE ctm.`id` = :id 
                  FOR UPDATE"
             );
@@ -413,46 +602,92 @@ class LoanRepository
             $ctm = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$ctm) {
-                throw new \DomainException('Không tìm thấy bản ghi chi tiết mượn sách.');
+                throw new DomainException('Không tìm thấy bản ghi chi tiết mượn sách.');
             }
             if ($ctm['trang_thai'] === 'DaTra') {
-                throw new \DomainException('Cuốn sách này đã được trả trước đó.');
+                throw new DomainException('Cuốn sách này đã được trả trước đó.');
             }
             if ($ctm['trang_thai'] !== 'DangMuon') {
-                throw new \DomainException("Không thể trả cuốn sách ở trạng thái {$ctm['trang_thai']}.");
+                throw new DomainException("Không thể trả cuốn sách ở trạng thái {$ctm['trang_thai']}.");
             }
 
-            // 2. Tính số ngày quá hạn và tiền phạt (1.000 VNĐ / ngày)
+            $userId = (int)$ctm['id_nguoi_dung'];
+            $copyId = (string)$ctm['id_cuon_sach'];
+            $bookTitleId = (string)$ctm['id_dau_sach'];
+            $bookTitle = (string)$ctm['tieu_de'];
+
+            // 2. Tính số ngày quá hạn và tiền phạt (mặc định 1.000 VNĐ / ngày từ settings)
             $today = date('Y-m-d');
             $overdueDays = max(0, (int)round((strtotime($today) - strtotime($ctm['han_tra'])) / 86400));
-            $fineAmount = $overdueDays * 1000;
+            $finePerDay = (int)$this->settingsRepo->get('overdue_fine_per_day', 1000);
+            $fineAmount = $overdueDays * $finePerDay;
 
-            // 3. Cập nhật chi tiết mượn sang 'DaTra'
+            // 3. Xử lý trạng thái trả: 'SanSang', 'Hong', 'Mat'
+            $copyStatus = in_array($condition, ['Hong', 'Mat'], true) ? $condition : 'SanSang';
+            if ($copyStatus !== 'SanSang' && empty($reason)) {
+                throw new DomainException('Bắt buộc phải ghi nhận lý do khi sách bị hỏng hoặc mất.');
+            }
+
+            // Cập nhật chi tiết mượn
+            $detailNote = $ctm['ghi_chu'] ? $ctm['ghi_chu'] . "; " : "";
+            if ($copyStatus !== 'SanSang') {
+                $detailNote .= "Tình trạng khi trả: {$copyStatus} (Lý do: {$reason})";
+            }
+            if ($fineAmount > 0) {
+                $detailNote .= "Phạt quá hạn {$overdueDays} ngày: " . number_format($fineAmount, 0, ',', '.') . " VNĐ";
+            }
+
             $updateCtm = $this->db->prepare(
                 "UPDATE `chi_tiet_muon` 
-                 SET `trang_thai` = 'DaTra', `ngay_tra_thuc_te` = CURDATE() 
-                 WHERE `id` = :id AND `trang_thai` = 'DangMuon'"
+                 SET `trang_thai` = 'DaTra', 
+                     `ngay_tra_thuc_te` = CURDATE(),
+                     `ghi_chu` = :note
+                 WHERE `id` = :id"
             );
-            $updateCtm->execute([':id' => $detailId]);
+            $updateCtm->execute([':note' => $detailNote, ':id' => $detailId]);
 
-            // 4. Cập nhật cuốn sách sang 'SanSang'
-            $updateCopy = $this->db->prepare(
-                "UPDATE `cuon_sach` SET `trang_thai` = 'SanSang' WHERE `id_cuon_sach` = :copy_id"
-            );
-            $updateCopy->execute([':copy_id' => $ctm['id_cuon_sach']]);
+            // Cập nhật cuốn sách:
+            // Nếu SanSang -> đặt ngay_tra_gan_nhat = NOW() và nguoi_tra_gan_nhat_id = $userId để kích hoạt thời gian chờ 30 phút
+            // Nếu Hong/Mat -> không chuyển về SanSang, không kích hoạt thời gian chờ
+            if ($copyStatus === 'SanSang') {
+                $updateCopy = $this->db->prepare(
+                    "UPDATE `cuon_sach` 
+                     SET `trang_thai` = 'SanSang', 
+                         `ngay_tra_gan_nhat` = NOW(), 
+                         `nguoi_tra_gan_nhat_id` = :user_id 
+                     WHERE `id_cuon_sach` = :copy_id"
+                );
+                $updateCopy->execute([':user_id' => $userId, ':copy_id' => $copyId]);
+            } else {
+                $updateCopy = $this->db->prepare(
+                    "UPDATE `cuon_sach` 
+                     SET `trang_thai` = :status, 
+                         `ghi_chu` = CONCAT(COALESCE(`ghi_chu`, ''), ' [', :reason, ']'),
+                         `ngay_tra_gan_nhat` = NULL,
+                         `nguoi_tra_gan_nhat_id` = NULL
+                     WHERE `id_cuon_sach` = :copy_id"
+                );
+                $updateCopy->execute([':status' => $copyStatus, ':reason' => $reason, ':copy_id' => $copyId]);
+            }
 
-            // 5. Nếu tất cả các cuốn trong phiếu mượn đã trả, cập nhật phiếu mượn sang 'HoanTat'
+            // 4. Nếu toàn bộ sách trong phiếu mượn đã trả, cập nhật phiếu mượn sang 'HoanTat'
             $checkRemaining = $this->db->prepare(
                 "SELECT COUNT(*) FROM `chi_tiet_muon` 
                  WHERE `id_phieu_muon` = :pm_id AND `trang_thai` != 'DaTra'"
             );
             $checkRemaining->execute([':pm_id' => $ctm['id_phieu_muon']]);
             if (((int)$checkRemaining->fetchColumn()) === 0) {
-                $updatePm = $this->db->prepare(
+                $this->db->prepare(
                     "UPDATE `phieu_muon` SET `trang_thai` = 'HoanTat' WHERE `id` = :pm_id"
-                );
-                $updatePm->execute([':pm_id' => $ctm['id_phieu_muon']]);
+                )->execute([':pm_id' => $ctm['id_phieu_muon']]);
             }
+
+            // 5. Gửi thông báo cho sinh viên
+            $msg = "Bạn đã hoàn tất trả cuốn sách '{$bookTitle}' (Mã cuốn: {$copyId}).";
+            if ($fineAmount > 0) {
+                $msg .= " Tiền phạt quá hạn ({$overdueDays} ngày): " . number_format($fineAmount, 0, ',', '.') . " VNĐ.";
+            }
+            $this->emailService->createNotification($userId, 'Xác nhận trả sách thành công', $msg, 'TraSach');
 
             if ($ownsTx) {
                 $this->db->commit();
@@ -461,10 +696,14 @@ class LoanRepository
             return [
                 'success' => true,
                 'detail_id' => $detailId,
+                'copy_id' => $copyId,
+                'book_id' => $bookTitleId,
                 'overdue_days' => $overdueDays,
                 'fine_amount' => $fineAmount,
+                'condition' => $copyStatus,
+                'grace_minutes' => ($copyStatus === 'SanSang') ? (int)$this->settingsRepo->get('returned_book_notice_delay_minutes', 30) : 0,
             ];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if ($ownsTx && $this->db->inTransaction()) {
                 $this->db->rollBack();
             }
@@ -473,9 +712,327 @@ class LoanRepository
     }
 
     /**
-     * Gia hạn sách mượn (Rule 23: Invalid Book Renewal)
-     * - Chỉ gia hạn khi chưa quá hạn
-     * - Tối đa gia hạn 1 lần (+7 ngày)
+     * Sinh viên gửi yêu cầu gia hạn sách mượn
+     * - Chỉ 1 lần duy nhất cho mỗi lượt mượn
+     * - Tối thiểu 3 ngày, tối đa 5 ngày
+     * - Không cho gia hạn nếu sách đã quá hạn
+     * - Không cho gia hạn nếu cuốn sách đang có người khác yêu cầu giữ
+     */
+    public function requestRenewal(int $detailId, int $userId, int $requestedDays = 3, ?string $studentNote = null): array
+    {
+        $ownsTx = !$this->db->inTransaction();
+        if ($ownsTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT ctm.*, pm.`id_nguoi_dung`, cs.`id_dau_sach`, ds.`tieu_de`
+                 FROM `chi_tiet_muon` ctm
+                 INNER JOIN `phieu_muon` pm ON ctm.`id_phieu_muon` = pm.`id`
+                 INNER JOIN `cuon_sach` cs ON ctm.`id_cuon_sach` = cs.`id_cuon_sach`
+                 INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
+                 WHERE ctm.`id` = :id FOR UPDATE"
+            );
+            $stmt->execute([':id' => $detailId]);
+            $ctm = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$ctm) {
+                throw new DomainException('Không tìm thấy thông tin lượt mượn sách.');
+            }
+            if ((int)$ctm['id_nguoi_dung'] !== $userId) {
+                throw new DomainException('Bạn không sở hữu lượt mượn cuốn sách này.');
+            }
+            if ($ctm['trang_thai'] !== 'DangMuon') {
+                throw new DomainException('Chỉ có thể gia hạn cuốn sách đang trong trạng thái mượn.');
+            }
+
+            // 1. Kiểm tra quá hạn
+            $today = date('Y-m-d');
+            if ($ctm['han_tra'] < $today) {
+                throw new DomainException('Sách đã quá hạn hoàn trả. Vui lòng đến thư viện trả sách và nộp phí phạt, không thể gia hạn.');
+            }
+
+            // 2. Kiểm tra số lần gia hạn (tối đa 1 lần theo cấu hình)
+            $maxRenewalTimes = (int)$this->settingsRepo->get('max_renewal_times', 1);
+            if ((int)$ctm['so_lan_gia_han'] >= $maxRenewalTimes || str_contains((string)$ctm['ghi_chu'], 'DaGiaHan')) {
+                throw new DomainException("Cuốn sách này đã được gia hạn tối đa {$maxRenewalTimes} lần. Không thể gia hạn thêm.");
+            }
+
+            // 3. Kiểm tra xem có yêu cầu gia hạn nào đang chờ duyệt không
+            $pendingStmt = $this->db->prepare(
+                "SELECT COUNT(*) FROM `yeu_cau_gia_han` 
+                 WHERE `id_chi_tiet_muon` = :ctm_id AND `trang_thai` = 'ChoDuyet'"
+            );
+            $pendingStmt->execute([':ctm_id' => $detailId]);
+            if (((int)$pendingStmt->fetchColumn()) > 0) {
+                throw new DomainException('Bạn đã có một yêu cầu gia hạn đang chờ cán bộ xét duyệt.');
+            }
+
+            // 4. Kiểm tra số ngày yêu cầu (tối thiểu 3, tối đa 5 ngày)
+            $minDays = (int)$this->settingsRepo->get('min_renewal_days', 3);
+            $maxDays = (int)$this->settingsRepo->get('max_renewal_days', 5);
+            if ($requestedDays < $minDays || $requestedDays > $maxDays) {
+                throw new DomainException("Số ngày gia hạn phải nằm trong khoảng từ {$minDays} đến {$maxDays} ngày.");
+            }
+
+            // 5. Kiểm tra xem cuốn sách hoặc đầu sách có người khác đang giữ không
+            $holdStmt = $this->db->prepare(
+                "SELECT COUNT(*) FROM `yeu_cau_giu_sach` 
+                 WHERE (`id_cuon_sach` = :copy_id OR `id_dau_sach` = :book_id) 
+                   AND `trang_thai` = 'ChoNhan' 
+                   AND `id_nguoi_dung` != :user_id"
+            );
+            $holdStmt->execute([
+                ':copy_id' => $ctm['id_cuon_sach'],
+                ':book_id' => $ctm['id_dau_sach'],
+                ':user_id' => $userId,
+            ]);
+            if (((int)$holdStmt->fetchColumn()) > 0) {
+                throw new DomainException('Cuốn sách này hiện có độc giả khác đang đăng ký giữ chờ mượn. Quy chế thư viện không cho phép gia hạn.');
+            }
+
+            // 6. Tính ngày hạn trả đề xuất (điều chỉnh lùi về Thứ 6 nếu rơi vào cuối tuần)
+            $proposedDue = new DateTimeImmutable($ctm['han_tra'] . " +{$requestedDays} days");
+            if ($this->workdayService->isWeekend($proposedDue)) {
+                $proposedDue = $this->workdayService->adjustDueDateWeekend($proposedDue);
+            }
+            $proposedDueStr = $proposedDue->format('Y-m-d');
+
+            // 7. Tạo bản ghi yêu cầu gia hạn
+            $insertStmt = $this->db->prepare(
+                "INSERT INTO `yeu_cau_gia_han` 
+                 (`id_chi_tiet_muon`, `id_nguoi_dung`, `so_ngay_yeu_cau`, `han_tra_cu`, `han_tra_de_xuat`, `trang_thai`, `ghi_chu_sinh_vien`, `created_at`)
+                 VALUES (:ctm_id, :user_id, :days, :old_due, :new_due, 'ChoDuyet', :note, NOW())"
+            );
+            $insertStmt->execute([
+                ':ctm_id' => $detailId,
+                ':user_id' => $userId,
+                ':days' => $requestedDays,
+                ':old_due' => $ctm['han_tra'],
+                ':new_due' => $proposedDueStr,
+                ':note' => $studentNote,
+            ]);
+            $renewalId = (int)$this->db->lastInsertId();
+
+            // 8. Thông báo
+            $this->emailService->createNotification(
+                $userId,
+                'Đã gửi yêu cầu gia hạn sách',
+                "Yêu cầu gia hạn thêm {$requestedDays} ngày cho cuốn '{$ctm['tieu_de']}' đang chờ cán bộ thư viện xét duyệt.",
+                'GiaHan',
+                '/profile'
+            );
+
+            if ($ownsTx) {
+                $this->db->commit();
+            }
+
+            return [
+                'success' => true,
+                'renewal_id' => $renewalId,
+                'old_due_date' => $ctm['han_tra'],
+                'proposed_due_date' => $proposedDueStr,
+                'requested_days' => $requestedDays,
+            ];
+        } catch (Throwable $e) {
+            if ($ownsTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Cán bộ duyệt yêu cầu gia hạn
+     */
+    public function approveRenewal(int $renewalRequestId, int $librarianId, ?int $approvedDays = null): array
+    {
+        $ownsTx = !$this->db->inTransaction();
+        if ($ownsTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT ygh.*, ctm.`id_cuon_sach`, ds.`tieu_de`, tk.`email`, hs.`ho_ten`
+                 FROM `yeu_cau_gia_han` ygh
+                 INNER JOIN `chi_tiet_muon` ctm ON ygh.`id_chi_tiet_muon` = ctm.`id`
+                 INNER JOIN `cuon_sach` cs ON ctm.`id_cuon_sach` = cs.`id_cuon_sach`
+                 INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
+                 INNER JOIN `tai_khoan` tk ON ygh.`id_nguoi_dung` = tk.`id_tai_khoan`
+                 LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
+                 WHERE ygh.`id` = :id FOR UPDATE"
+            );
+            $stmt->execute([':id' => $renewalRequestId]);
+            $req = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$req) {
+                throw new DomainException('Không tìm thấy yêu cầu gia hạn.');
+            }
+            if ($req['trang_thai'] !== 'ChoDuyet') {
+                throw new DomainException("Yêu cầu này không ở trạng thái Chờ duyệt (Trạng thái hiện tại: {$req['trang_thai']}).");
+            }
+
+            $days = $approvedDays ?? (int)$req['so_ngay_yeu_cau'];
+            $newDueDate = new DateTimeImmutable($req['han_tra_cu'] . " +{$days} days");
+            if ($this->workdayService->isWeekend($newDueDate)) {
+                $newDueDate = $this->workdayService->adjustDueDateWeekend($newDueDate);
+            }
+            $finalDueDate = $newDueDate->format('Y-m-d');
+
+            // 1. Cập nhật chi tiết mượn
+            $updateCtm = $this->db->prepare(
+                "UPDATE `chi_tiet_muon` 
+                 SET `han_tra` = :new_due, 
+                     `so_lan_gia_han` = `so_lan_gia_han` + 1, 
+                     `gia_han_boi` = :staff_id, 
+                     `thoi_gian_gia_han` = NOW(),
+                     `ghi_chu` = CONCAT(COALESCE(`ghi_chu`, ''), ' [DaGiaHan +', :days, 'd]')
+                 WHERE `id` = :ctm_id"
+            );
+            $updateCtm->execute([
+                ':new_due' => $finalDueDate,
+                ':staff_id' => $librarianId,
+                ':days' => $days,
+                ':ctm_id' => $req['id_chi_tiet_muon'],
+            ]);
+
+            // 2. Cập nhật yêu cầu gia hạn
+            $updateReq = $this->db->prepare(
+                "UPDATE `yeu_cau_gia_han` 
+                 SET `trang_thai` = 'DaDuyet', 
+                     `han_tra_duoc_duyet` = :approved_due, 
+                     `id_can_bo_duyet` = :staff_id, 
+                     `thoi_gian_duyet` = NOW() 
+                 WHERE `id` = :id"
+            );
+            $updateReq->execute([
+                ':approved_due' => $finalDueDate,
+                ':staff_id' => $librarianId,
+                ':id' => $renewalRequestId,
+            ]);
+
+            // 3. Thông báo cho sinh viên
+            $this->emailService->createNotification(
+                (int)$req['id_nguoi_dung'],
+                'Yêu cầu gia hạn được duyệt',
+                "Yêu cầu gia hạn cuốn '{$req['tieu_de']}' đã được duyệt. Hạn trả mới: " . date('d/m/Y', strtotime($finalDueDate)),
+                'GiaHan',
+                '/profile'
+            );
+
+            if (!empty($req['email'])) {
+                $this->emailService->enqueueEmail(
+                    $req['email'],
+                    $req['ho_ten'] ?? 'Sinh viên',
+                    "Duyệt gia hạn sách: {$req['tieu_de']}",
+                    "<p>Yêu cầu gia hạn cuốn sách <strong>{$req['tieu_de']}</strong> đã được chấp thuận. Hạn trả mới của bạn là: <strong>" . date('d/m/Y', strtotime($finalDueDate)) . "</strong>.</p>",
+                    'DuyetGiaHan',
+                    $renewalRequestId
+                );
+            }
+
+            if ($ownsTx) {
+                $this->db->commit();
+            }
+
+            return [
+                'success' => true,
+                'renewal_id' => $renewalRequestId,
+                'new_due_date' => $finalDueDate,
+            ];
+        } catch (Throwable $e) {
+            if ($ownsTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Cán bộ từ chối yêu cầu gia hạn
+     */
+    public function rejectRenewal(int $renewalRequestId, int $librarianId, string $reason): array
+    {
+        $ownsTx = !$this->db->inTransaction();
+        if ($ownsTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            if (empty(trim($reason))) {
+                throw new DomainException('Bắt buộc phải cung cấp lý do khi từ chối gia hạn.');
+            }
+
+            $stmt = $this->db->prepare(
+                "SELECT ygh.*, ds.`tieu_de`, tk.`email`, hs.`ho_ten`
+                 FROM `yeu_cau_gia_han` ygh
+                 INNER JOIN `chi_tiet_muon` ctm ON ygh.`id_chi_tiet_muon` = ctm.`id`
+                 INNER JOIN `cuon_sach` cs ON ctm.`id_cuon_sach` = cs.`id_cuon_sach`
+                 INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
+                 INNER JOIN `tai_khoan` tk ON ygh.`id_nguoi_dung` = tk.`id_tai_khoan`
+                 LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
+                 WHERE ygh.`id` = :id FOR UPDATE"
+            );
+            $stmt->execute([':id' => $renewalRequestId]);
+            $req = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$req) {
+                throw new DomainException('Không tìm thấy yêu cầu gia hạn.');
+            }
+            if ($req['trang_thai'] !== 'ChoDuyet') {
+                throw new DomainException("Yêu cầu này không ở trạng thái Chờ duyệt.");
+            }
+
+            $updateReq = $this->db->prepare(
+                "UPDATE `yeu_cau_gia_han` 
+                 SET `trang_thai` = 'TuChoi', 
+                     `ly_do_tu_choi` = :reason, 
+                     `id_can_bo_duyet` = :staff_id, 
+                     `thoi_gian_duyet` = NOW() 
+                 WHERE `id` = :id"
+            );
+            $updateReq->execute([
+                ':reason' => $reason,
+                ':staff_id' => $librarianId,
+                ':id' => $renewalRequestId,
+            ]);
+
+            $this->emailService->createNotification(
+                (int)$req['id_nguoi_dung'],
+                'Yêu cầu gia hạn bị từ chối',
+                "Yêu cầu gia hạn cuốn '{$req['tieu_de']}' không được chấp thuận. Lý do: {$reason}. Vui lòng trả sách đúng hạn.",
+                'GiaHan',
+                '/profile'
+            );
+
+            if (!empty($req['email'])) {
+                $this->emailService->enqueueEmail(
+                    $req['email'],
+                    $req['ho_ten'] ?? 'Sinh viên',
+                    "Từ chối gia hạn sách: {$req['tieu_de']}",
+                    "<p>Yêu cầu gia hạn cuốn sách <strong>{$req['tieu_de']}</strong> đã bị từ chối.</p><p><strong>Lý do:</strong> {$reason}</p><p>Vui lòng hoàn trả sách đúng hạn hiện tại ({$req['han_tra_cu']}).</p>",
+                    'TuChoiGiaHan',
+                    $renewalRequestId
+                );
+            }
+
+            if ($ownsTx) {
+                $this->db->commit();
+            }
+
+            return ['success' => true, 'renewal_id' => $renewalRequestId, 'reason' => $reason];
+        } catch (Throwable $e) {
+            if ($ownsTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Phương thức gia hạn cũ (để giữ tương thích 100% với tests/Unit/LibraryBusinessLogicTest.php)
      */
     public function renewBook(int $detailId, int $renewDays = 7): array
     {
@@ -492,28 +1049,28 @@ class LoanRepository
             $ctm = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$ctm) {
-                throw new \DomainException('Không tìm thấy bản ghi mượn sách.');
+                throw new DomainException('Không tìm thấy bản ghi mượn sách.');
             }
             if ($ctm['trang_thai'] !== 'DangMuon') {
-                throw new \DomainException('Chỉ có thể gia hạn cuốn sách đang trong trạng thái mượn.');
+                throw new DomainException('Chỉ có thể gia hạn cuốn sách đang trong trạng thái mượn.');
             }
 
-            // Kiểm tra quá hạn
             $today = date('Y-m-d');
             if ($ctm['han_tra'] < $today) {
-                throw new \DomainException('Sách đã quá hạn trả, không thể gia hạn. Vui lòng mang sách đến quầy trả.');
+                throw new DomainException('Sách đã quá hạn trả, không thể gia hạn. Vui lòng mang sách đến quầy trả.');
             }
 
-            // Kiểm tra số lần gia hạn (đã gia hạn trước đó)
             $note = (string)($ctm['ghi_chu'] ?? '');
-            if (str_contains($note, 'DaGiaHan')) {
-                throw new \DomainException('Cuốn sách này đã được gia hạn 1 lần. Mỗi lượt mượn chỉ được gia hạn tối đa 1 lần.');
+            if ((int)$ctm['so_lan_gia_han'] > 0 || str_contains($note, 'DaGiaHan')) {
+                throw new DomainException('Cuốn sách này đã được gia hạn 1 lần. Mỗi lượt mượn chỉ được gia hạn tối đa 1 lần.');
             }
 
             $newDueDate = date('Y-m-d', strtotime($ctm['han_tra'] . " +{$renewDays} days"));
             $update = $this->db->prepare(
                 "UPDATE `chi_tiet_muon` 
                  SET `han_tra` = :new_due, 
+                     `so_lan_gia_han` = `so_lan_gia_han` + 1, 
+                     `thoi_gian_gia_han` = NOW(),
                      `ghi_chu` = CONCAT(COALESCE(`ghi_chu`, ''), ' [DaGiaHan]') 
                  WHERE `id` = :id AND `trang_thai` = 'DangMuon'"
             );
@@ -532,11 +1089,231 @@ class LoanRepository
                 'old_due_date' => $ctm['han_tra'],
                 'new_due_date' => $newDueDate,
             ];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if ($ownsTx && $this->db->inTransaction()) {
                 $this->db->rollBack();
             }
             throw $e;
         }
+    }
+
+    /**
+     * Tạo hồ sơ nhanh cho Giảng viên (chỉ cần họ tên, MSSV để trống)
+     */
+    public function createLecturerProfile(string $fullName, ?string $email = null, ?string $phone = null): int
+    {
+        $ownsTx = !$this->db->inTransaction();
+        if ($ownsTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $cleanName = trim($fullName);
+            if (empty($cleanName)) {
+                throw new DomainException('Họ và tên giảng viên là bắt buộc.');
+            }
+
+            $lecturerEmail = $email ?: ('gv_' . strtolower(bin2hex(random_bytes(4))) . '@fol.ussh.edu.vn');
+
+            // 1. Tạo tài khoản vai trò LECTURER (id_vai_tro = 4)
+            $stmtAcc = $this->db->prepare(
+                "INSERT INTO `tai_khoan` (`id_vai_tro`, `email`, `trang_thai`, `created_at`)
+                 VALUES (4, :email, 'HoatDong', NOW())"
+            );
+            $stmtAcc->execute([':email' => $lecturerEmail]);
+            $userId = (int)$this->db->lastInsertId();
+
+            // 2. Tạo hồ sơ người dùng
+            $stmtProfile = $this->db->prepare(
+                "INSERT INTO `ho_so_nguoi_dung` (`id_tai_khoan`, `ho_ten`, `so_dien_thoai`, `mssv`, `id_lop`, `gioi_tinh`, `ngay_sinh`)
+                 VALUES (:user_id, :name, :phone, NULL, NULL, NULL, NULL)"
+            );
+            $stmtProfile->execute([
+                ':user_id' => $userId,
+                ':name' => $cleanName,
+                ':phone' => $phone,
+            ]);
+
+            if ($ownsTx) {
+                $this->db->commit();
+            }
+
+            return $userId;
+        } catch (Throwable $e) {
+            if ($ownsTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Thu hồi (Recall) sách đang mượn của sinh viên để ưu tiên cho Giảng viên
+     * Bắt buộc phải có lý do, ghi nhận cán bộ hủy, thời điểm hủy và gửi email giải thích cho sinh viên
+     */
+    public function recallStudentLoanForLecturer(int $loanDetailId, int $librarianId, string $reason): array
+    {
+        $ownsTx = !$this->db->inTransaction();
+        if ($ownsTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            if (empty(trim($reason))) {
+                throw new DomainException('Bắt buộc phải nhập lý do khi thu hồi phiếu mượn của sinh viên cho giảng viên.');
+            }
+
+            // 1. Khóa và lấy thông tin phiếu mượn
+            $stmt = $this->db->prepare(
+                "SELECT ctm.*, pm.`id` AS `pm_id`, pm.`ma_phieu`, pm.`id_nguoi_dung`, tk.`email`, hs.`ho_ten`, ds.`tieu_de`
+                 FROM `chi_tiet_muon` ctm
+                 INNER JOIN `phieu_muon` pm ON ctm.`id_phieu_muon` = pm.`id`
+                 INNER JOIN `tai_khoan` tk ON pm.`id_nguoi_dung` = tk.`id_tai_khoan`
+                 LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
+                 INNER JOIN `cuon_sach` cs ON ctm.`id_cuon_sach` = cs.`id_cuon_sach`
+                 INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
+                 WHERE ctm.`id` = :id FOR UPDATE"
+            );
+            $stmt->execute([':id' => $loanDetailId]);
+            $loan = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$loan) {
+                throw new DomainException('Không tìm thấy thông tin lượt mượn.');
+            }
+            if ($loan['trang_thai'] !== 'DangMuon') {
+                throw new DomainException("Chỉ có thể thu hồi sách đang trong trạng thái mượn (Hiện tại: {$loan['trang_thai']}).");
+            }
+
+            $userId = (int)$loan['id_nguoi_dung'];
+            $copyId = (string)$loan['id_cuon_sach'];
+            $bookTitle = (string)$loan['tieu_de'];
+
+            // 2. Cập nhật phiếu mượn và chi tiết mượn
+            $updatePm = $this->db->prepare(
+                "UPDATE `phieu_muon` 
+                 SET `trang_thai` = 'DaHuy', 
+                     `ly_do_huy` = :reason, 
+                     `id_nguoi_huy` = :staff_id, 
+                     `thoi_gian_huy` = NOW() 
+                 WHERE `id` = :pm_id"
+            );
+            $updatePm->execute([
+                ':reason' => "[Ưu tiên Giảng viên] " . $reason,
+                ':staff_id' => $librarianId,
+                ':pm_id' => $loan['pm_id'],
+            ]);
+
+            $updateCtm = $this->db->prepare(
+                "UPDATE `chi_tiet_muon` 
+                 SET `trang_thai` = 'DaTra', 
+                     `ngay_tra_thuc_te` = CURDATE(), 
+                     `ghi_chu` = CONCAT(COALESCE(`ghi_chu`, ''), ' [Thu hồi ưu tiên Giảng viên: ', :reason, ']')
+                 WHERE `id` = :ctm_id"
+            );
+            $updateCtm->execute([
+                ':reason' => $reason,
+                ':ctm_id' => $loanDetailId,
+            ]);
+
+            // 3. Đưa cuốn sách về SanSang để lập phiếu cho Giảng viên ngay
+            $updateCopy = $this->db->prepare(
+                "UPDATE `cuon_sach` 
+                 SET `trang_thai` = 'SanSang', `ngay_tra_gan_nhat` = NULL, `nguoi_tra_gan_nhat_id` = NULL 
+                 WHERE `id_cuon_sach` = :copy_id"
+            );
+            $updateCopy->execute([':copy_id' => $copyId]);
+
+            // 4. Gửi thông báo khẩn cấp và xếp hàng email cho sinh viên
+            $this->emailService->createNotification(
+                $userId,
+                'Thông báo thu hồi tài liệu ưu tiên công tác đào tạo',
+                "Phiếu mượn cuốn '{$bookTitle}' ({$copyId}) được thư viện thu hồi phục vụ công tác giảng dạy ưu tiên. Lý do: {$reason}. Vui lòng mang sách trả lại thư viện sớm nhất.",
+                'UuTienGiangVien'
+            );
+
+            if (!empty($loan['email'])) {
+                $emailBody = "<h3>Thông báo thu hồi tài liệu thư viện</h3>
+                              <p>Chào <strong>" . htmlspecialchars($loan['ho_ten'] ?? 'Sinh viên') . "</strong>,</p>
+                              <p>Thư viện Khoa Văn học xin thông báo cuốn sách sau đang được thu hồi phục vụ ưu tiên công tác nghiên cứu / giảng dạy của Giảng viên:</p>
+                              <ul>
+                                <li><strong>Tác phẩm:</strong> " . htmlspecialchars($bookTitle) . "</li>
+                                <li><strong>Mã cuốn:</strong> {$copyId}</li>
+                                <li><strong>Mã phiếu mượn:</strong> {$loan['ma_phieu']}</li>
+                                <li><strong>Lý do từ cán bộ thư viện:</strong> " . htmlspecialchars($reason) . "</li>
+                              </ul>
+                              <p>Rất mong bạn thông cảm và sắp xếp mang sách đến quầy thư viện hoàn trả trong thời gian sớm nhất.</p>";
+                $this->emailService->enqueueEmail(
+                    $loan['email'],
+                    $loan['ho_ten'] ?? 'Sinh viên',
+                    "Thông báo thu hồi tài liệu ưu tiên: {$bookTitle}",
+                    $emailBody,
+                    'ThuHoiUuTienGiangVien',
+                    $loanDetailId
+                );
+            }
+
+            if ($ownsTx) {
+                $this->db->commit();
+            }
+
+            return [
+                'success' => true,
+                'loan_detail_id' => $loanDetailId,
+                'copy_id' => $copyId,
+                'student_id' => $userId,
+                'reason' => $reason,
+            ];
+        } catch (Throwable $e) {
+            if ($ownsTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Gửi thông báo cho toàn bộ sinh viên đã lưu đầu sách vào danh sách yêu thích
+     * Khi cuốn sách vừa qua thời gian chờ 30 phút mà chưa ai mượn lại
+     */
+    public function notifyFavoriteUsers(string $bookTitleId): int
+    {
+        $stmt = $this->db->prepare(
+            "SELECT syt.`id_nguoi_dung`, tk.`email`, hs.`ho_ten`, ds.`tieu_de`
+             FROM `sach_yeu_thich` syt
+             INNER JOIN `dau_sach` ds ON syt.`id_dau_sach` = ds.`id_dau_sach`
+             INNER JOIN `tai_khoan` tk ON syt.`id_nguoi_dung` = tk.`id_tai_khoan`
+             LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
+             WHERE syt.`id_dau_sach` = :book_id"
+        );
+        $stmt->execute([':book_id' => $bookTitleId]);
+        $users = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $notified = 0;
+
+        foreach ($users as $u) {
+            $userId = (int)$u['id_nguoi_dung'];
+            $title = $u['tieu_de'];
+
+            $this->emailService->createNotification(
+                $userId,
+                "Sách yêu thích đã có sẵn: {$title}",
+                "Cuốn sách '{$title}' trong danh sách yêu thích của bạn hiện đã sẵn sàng tại thư viện. Bạn có thể gửi yêu cầu giữ sách ngay bây giờ!",
+                'YeuThich',
+                "/books/{$bookTitleId}"
+            );
+
+            if (!empty($u['email'])) {
+                $this->emailService->enqueueEmail(
+                    $u['email'],
+                    $u['ho_ten'] ?? 'Bạn đọc',
+                    "Sách yêu thích đã sẵn sàng: {$title}",
+                    "<p>Cuốn sách <strong>{$title}</strong> bạn quan tâm hiện đã có sẵn tại Thư viện FoL. Hãy đăng nhập và yêu cầu giữ sách ngay!</p>",
+                    'ThongBaoYeuThich',
+                    $userId
+                );
+            }
+            $notified++;
+        }
+
+        return $notified;
     }
 }

@@ -54,6 +54,10 @@ $tz = new DateTimeZone('Asia/Ho_Chi_Minh');
 $now = new DateTimeImmutable('now', $tz);
 $testDate = $now->modify('+7 days')->format('Y-m-d');
 
+// Đảm bảo cấu hình phòng đọc cho phép đặt 2 ca trong ngày để kiểm thử ca khác nhau
+(new \App\Repositories\SettingsRepository($db))->set('max_room_shifts_per_day', 2);
+\App\Repositories\SettingsRepository::clearCache();
+
 // Dọn dẹp dữ liệu kiểm thử cũ của ngày này nếu có
 $delStmt = $db->prepare("DELETE FROM dat_cho WHERE ngay_dat = :ngay");
 $delStmt->execute([':ngay' => $testDate]);

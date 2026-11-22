@@ -4,7 +4,7 @@
 > **Dự án:** Website Thư viện Khoa Văn học (Faculty of Literature Digital Library - FoL Library)  
 > **Framework / Công nghệ:** PHP MVC, MySQL (MariaDB 10.4), Tailwind CSS, Vanilla JS  
 > **Nhánh thực hiện:** `feature/rbac-authorization`  
-> **Tài liệu tham chiếu:** [docs/RBAC_IMPLEMENTATION.md](file:///e:/Repo%20Project/IS207_HTTP_Project/project-fol-library/docs/RBAC_IMPLEMENTATION.md), [docs/GOOGLE_OAUTH_IMPLEMENTATION.md](file:///e:/Repo%20Project/IS207_HTTP_Project/project-fol-library/docs/GOOGLE_OAUTH_IMPLEMENTATION.md)  
+> **Tài liệu tham chiếu:** [docs/2026_10_29_RBAC_IMPLEMENTATION.md](file:///e:/Repo%20Project/IS207_HTTP_Project/project-fol-library/docs/2026_10_29_RBAC_IMPLEMENTATION.md), [docs/2026_10_29_GOOGLE_OAUTH_IMPLEMENTATION.md](file:///e:/Repo%20Project/IS207_HTTP_Project/project-fol-library/docs/2026_10_29_GOOGLE_OAUTH_IMPLEMENTATION.md)  
 > **Ngày hoàn thành:** 29/10/2026  
 
 ---

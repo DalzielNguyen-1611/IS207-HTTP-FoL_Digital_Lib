@@ -79,18 +79,10 @@ $attendanceOptions = [
                 </button>
                 <div class="nav-dropdown-menu" role="menu">
                     <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">📚</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Tra cứu sách</span>
-                            <span class="nav-dropdown-desc">Kho 1.200+ giáo trình, chuyên khảo & luận văn</span>
-                        </div>
+                        <span class="nav-dropdown-title">Tra cứu sách</span>
                     </a>
                     <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">🪑</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                            <span class="nav-dropdown-desc">Đặt chỗ tự học theo ca, xem sơ đồ chỗ trống</span>
-                        </div>
+                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
                     </a>
                 </div>
             </div>

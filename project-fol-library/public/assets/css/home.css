@@ -179,6 +179,7 @@
 }
 
 .nav-dropdown-desc {
+  display: none !important;
   font-size: 11px;
   color: #617584;
   line-height: 1.25;
@@ -729,32 +730,43 @@
   }
 
   .book-cover-area {
-    min-height: 180px;
-    padding: 14px 8px;
-  }
-
-  .book-cover {
-    width: 110px;
-    min-height: 150px;
+    min-height: 170px;
     padding: 12px 8px;
   }
 
+  .book-cover {
+    width: 105px;
+    min-height: 145px;
+    padding: 10px 8px;
+  }
+
   .book-cover strong {
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
   .book-information {
-    padding: 14px;
+    padding: 12px 10px;
   }
 
   .book-information h3 {
-    font-size: 13.5px;
-    min-height: 38px;
+    font-size: 13px;
+    min-height: 36px;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+
+  .book-information .book-meta {
+    font-size: 11.5px;
   }
 }
 
 @media (max-width: 360px) {
   .books-grid {
     grid-template-columns: 1fr;
+  }
+
+  .book-cover {
+    width: 130px;
+    min-height: 170px;
   }
 }

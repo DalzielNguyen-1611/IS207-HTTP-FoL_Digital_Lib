@@ -178,6 +178,10 @@ $routeGuards = [
     '/api/reading-room/bookings' => 'role:STUDENT',
     '/api/reading-room/bookings/create' => 'role:STUDENT',
     '/api/reading-room/bookings/cancel' => 'role:STUDENT',
+    '/api/books/reserve' => 'role:STUDENT',
+    '/api/books/cancel-reservation' => 'role:STUDENT',
+    '/api/loans/renew-request' => 'role:STUDENT',
+    '/api/favorites/toggle' => 'role:STUDENT',
 
     // Trang nghiệp vụ Thủ thư
     '/librarian' => 'permission:loan.confirm',
@@ -193,11 +197,22 @@ $routeGuards = [
     '/librarian/counter' => 'permission:loan.confirm',
     '/librarian/rooms' => 'permission:room.manage',
     '/librarian/reports' => 'permission:loan.confirm',
+    '/api/librarian/counter/data' => 'permission:loan.confirm',
+    '/api/librarian/counter/create-loan' => 'permission:loan.confirm',
+    '/api/librarian/counter/create-from-hold' => 'permission:loan.confirm',
+    '/api/librarian/counter/return-book' => 'permission:loan.confirm',
+    '/api/librarian/counter/renew-approve' => 'permission:loan.confirm',
+    '/api/librarian/counter/renew-reject' => 'permission:loan.confirm',
+    '/api/librarian/counter/recall-loan' => 'permission:loan.confirm',
+    '/api/librarian/counter/create-lecturer' => 'permission:loan.confirm',
 
     // Trang Quản trị viên
     '/admin/users' => 'permission:user.view',
     '/admin/audit' => 'permission:audit.view',
     '/admin/settings' => 'permission:setting.manage',
+    '/api/admin/settings/update' => 'permission:setting.manage',
+    '/api/admin/holidays/add' => 'permission:setting.manage',
+    '/api/admin/holidays/delete' => 'permission:setting.manage',
 ];
 
 if (isset($routeGuards[$path])) {
@@ -227,6 +242,84 @@ if ($path === '/api/reading-room/bookings/create' && $_SERVER['REQUEST_METHOD'] 
 
 if ($path === '/api/reading-room/bookings/cancel' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     (new \App\Controllers\RoomBookingController())->cancel();
+    exit;
+}
+
+// -----------------------------------------------------------------------------
+// ĐIỀU PHỐI API TUẦN HOÀN SÁCH: GIỮ SÁCH, MƯỢN TRẢ, GIA HẠN & CẤU HÌNH ADMIN
+// -----------------------------------------------------------------------------
+if ($path === '/api/books/reserve' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->reserveBook();
+    exit;
+}
+
+if ($path === '/api/books/cancel-reservation' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->cancelReservation();
+    exit;
+}
+
+if ($path === '/api/loans/renew-request' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->requestRenewal();
+    exit;
+}
+
+if ($path === '/api/favorites/toggle' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->toggleFavorite();
+    exit;
+}
+
+if ($path === '/api/librarian/counter/data' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    (new \App\Controllers\LoanController())->counterData();
+    exit;
+}
+
+if ($path === '/api/librarian/counter/create-loan' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->createDirectLoan();
+    exit;
+}
+
+if ($path === '/api/librarian/counter/create-from-hold' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->createLoanFromHold();
+    exit;
+}
+
+if ($path === '/api/librarian/counter/return-book' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->returnBook();
+    exit;
+}
+
+if ($path === '/api/librarian/counter/renew-approve' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->approveRenewal();
+    exit;
+}
+
+if ($path === '/api/librarian/counter/renew-reject' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->rejectRenewal();
+    exit;
+}
+
+if ($path === '/api/librarian/counter/recall-loan' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->recallLoan();
+    exit;
+}
+
+if ($path === '/api/librarian/counter/create-lecturer' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->createLecturer();
+    exit;
+}
+
+if ($path === '/api/admin/settings/update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->updateAdminSettings();
+    exit;
+}
+
+if ($path === '/api/admin/holidays/add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->addHoliday();
+    exit;
+}
+
+if ($path === '/api/admin/holidays/delete' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\LoanController())->deleteHoliday();
     exit;
 }
 

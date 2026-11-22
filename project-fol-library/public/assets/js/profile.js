@@ -226,3 +226,82 @@ window.addEventListener('pageshow', renderProfileFavorites)
 window.addEventListener('storage', (event) => {
     if (event.key === profileFavoriteKey || event.key === null) renderProfileFavorites()
 })
+
+// Xử lý Hủy yêu cầu giữ sách
+document.addEventListener('click', async (event) => {
+    const cancelBtn = event.target.closest('.btn-cancel-hold')
+    if (!cancelBtn) return
+
+    const holdId = cancelBtn.dataset.holdId
+    if (!holdId) return
+
+    if (!confirm('Bạn có chắc chắn muốn hủy yêu cầu giữ cuốn sách này? Bản sách sẽ được giải phóng cho độc giả khác.')) {
+        return
+    }
+
+    cancelBtn.disabled = true
+    cancelBtn.textContent = 'Đang hủy...'
+
+    try {
+        const res = await fetch('/api/books/cancel-reservation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reservation_id: parseInt(holdId, 10), reason: 'Sinh viên chủ động hủy' }),
+        })
+        const data = await res.json()
+        if (data.success) {
+            alert(data.message)
+            location.reload()
+        } else {
+            alert('Lỗi: ' + data.message)
+            cancelBtn.disabled = false
+            cancelBtn.textContent = 'Hủy giữ'
+        }
+    } catch (err) {
+        alert('Lỗi kết nối khi hủy yêu cầu giữ sách.')
+        cancelBtn.disabled = false
+        cancelBtn.textContent = 'Hủy giữ'
+    }
+})
+
+// Xử lý Yêu cầu gia hạn sách mượn
+document.addEventListener('click', async (event) => {
+    const renewBtn = event.target.closest('.btn-renew-action')
+    if (!renewBtn) return
+
+    const detailId = renewBtn.dataset.detailId
+    if (!detailId) return
+
+    const input = prompt('Nhập số ngày bạn muốn xin gia hạn thêm (từ 3 đến 5 ngày):', '3')
+    if (input === null) return
+
+    const days = parseInt(input.trim(), 10)
+    if (isNaN(days) || days < 3 || days > 5) {
+        alert('Số ngày gia hạn không hợp lệ. Vui lòng nhập từ 3 đến 5 ngày theo quy chế thư viện.')
+        return
+    }
+
+    renewBtn.disabled = true
+    renewBtn.textContent = 'Đang gửi...'
+
+    try {
+        const res = await fetch('/api/loans/renew-request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ detail_id: parseInt(detailId, 10), days: days }),
+        })
+        const data = await res.json()
+        if (data.success) {
+            alert(data.message)
+            location.reload()
+        } else {
+            alert('Không thể gia hạn: ' + data.message)
+            renewBtn.disabled = false
+            renewBtn.textContent = 'Gia hạn'
+        }
+    } catch (err) {
+        alert('Lỗi kết nối khi gửi yêu cầu gia hạn.')
+        renewBtn.disabled = false
+        renewBtn.textContent = 'Gia hạn'
+    }
+})

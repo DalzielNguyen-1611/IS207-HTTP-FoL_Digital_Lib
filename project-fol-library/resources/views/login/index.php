@@ -5,6 +5,19 @@ declare(strict_types=1);
 $error = $_GET['error'] ?? null;
 $message = $_GET['message'] ?? null;
 $savedEmail = $_GET['email'] ?? '';
+
+$isDomainError = false;
+$rejectedEmail = null;
+$allowedDomains = ['@gm.uit.edu.vn', '@sv.ussh.edu.vn'];
+
+if (!empty($error)) {
+    if (str_contains($error, 'tên miền') || str_contains($error, 'domain')) {
+        $isDomainError = true;
+        if (preg_match('/Email\s*\(([^)]+)\)/i', $error, $m)) {
+            $rejectedEmail = $m[1];
+        }
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -23,29 +36,58 @@ $savedEmail = $_GET['email'] ?? '';
     <link rel="stylesheet" href="/assets/css/auth.css">
     <link rel="stylesheet" href="/assets/css/70years.css">
     <style>
-        .auth-alert-error {
-            background: #fdf2f2;
-            border: 1px solid #f8b4b4;
-            color: #9b1c1c;
-            padding: 12px 14px;
-            border-radius: 8px;
-            margin-bottom: 18px;
-            font-size: 14px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
+        /* Sleek Inline Error & Compact Alerts */
+        .auth-field input.is-invalid {
+            border-color: #dc2626 !important;
+            background-color: #fffbfb !important;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1) !important;
         }
-        .auth-alert-success {
-            background: #f3faf7;
-            border: 1px solid #bcf0da;
-            color: #03543f;
-            padding: 12px 14px;
-            border-radius: 8px;
-            margin-bottom: 18px;
-            font-size: 14px;
+        .auth-inline-error {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            margin-top: 6px;
+            font-size: 13px;
+            color: #b91c1c;
+            line-height: 1.45;
+            text-align: left;
+        }
+        .auth-inline-error svg {
+            width: 15px;
+            height: 15px;
+            flex-shrink: 0;
+            margin-top: 2px;
+            color: #dc2626;
+        }
+        .auth-inline-error strong {
+            color: #991b1b;
+            font-weight: 600;
+        }
+        .auth-alert-compact {
             display: flex;
             align-items: center;
             gap: 10px;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            margin-bottom: 18px;
+            text-align: left;
+            line-height: 1.4;
+        }
+        .auth-alert-compact svg {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+        }
+        .auth-alert-compact.auth-alert-error {
+            background: #fff5f5;
+            border: 1px solid #fecaca;
+            color: #991b1b;
+        }
+        .auth-alert-compact.auth-alert-success {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #166534;
         }
         .btn-google-login {
             display: flex;
@@ -131,15 +173,17 @@ $savedEmail = $_GET['email'] ?? '';
                 Sử dụng tài khoản thư viện của bạn
             </p>
 
-            <?php if (!empty($error)): ?>
-                <div class="auth-alert-error" role="alert">
-<span><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></span>
+            <?php if (!empty($error) && !$isDomainError): ?>
+                <div class="auth-alert-compact auth-alert-error" role="alert">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    <span><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></span>
                 </div>
             <?php endif; ?>
 
             <?php if (!empty($message)): ?>
-                <div class="auth-alert-success" role="status">
-<span><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></span>
+                <div class="auth-alert-compact auth-alert-success" role="status">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    <span><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></span>
                 </div>
             <?php endif; ?>
 
@@ -154,11 +198,18 @@ $savedEmail = $_GET['email'] ?? '';
                         id="login-email"
                         name="email"
                         type="email"
+                        class="<?= $isDomainError ? 'is-invalid' : '' ?>"
                         autocomplete="username"
                         placeholder="librarian@fol.uit.edu.vn"
                         required
-                        value="<?= htmlspecialchars($savedEmail, ENT_QUOTES, 'UTF-8') ?>"
+                        value="<?= htmlspecialchars($savedEmail ?: ($rejectedEmail ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                     >
+                    <?php if ($isDomainError): ?>
+                        <div class="auth-inline-error" role="alert">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                            <span>Email chưa hợp lệ. Chỉ hỗ trợ <strong>@gm.uit.edu.vn</strong> hoặc <strong>@sv.ussh.edu.vn</strong>.</span>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <!-- Mật khẩu & nút hiện/ẩn -->

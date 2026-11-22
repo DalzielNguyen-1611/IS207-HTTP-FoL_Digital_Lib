@@ -80,18 +80,10 @@ $today = new DateTimeImmutable(
                 </button>
                 <div class="nav-dropdown-menu" role="menu">
                     <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">📚</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Tra cứu sách</span>
-                            <span class="nav-dropdown-desc">Kho 1.200+ giáo trình, chuyên khảo & luận văn</span>
-                        </div>
+                        <span class="nav-dropdown-title">Tra cứu sách</span>
                     </a>
                     <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">🪑</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                            <span class="nav-dropdown-desc">Đặt chỗ tự học theo ca, xem sơ đồ chỗ trống</span>
-                        </div>
+                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
                     </a>
                 </div>
             </div>
@@ -159,15 +151,51 @@ $today = new DateTimeImmutable(
         </nav>
 
         <div class="staff-content">
-            <!-- Tiêu đề màn hình -->
-            <section class="staff-intro">
-                <h1>Mượn / trả sách</h1>
-                <p>Tiếp nhận sinh viên và xử lý phiếu mượn trả thời gian thực.</p>
+            <!-- Tiêu đề màn hình & Thao tác nhanh -->
+            <section class="staff-intro" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                <div>
+                    <h1>Mượn / trả sách</h1>
+                    <p>Tiếp nhận bạn đọc, xử lý yêu cầu giữ sách trực tuyến và quản lý phiếu mượn thời gian thực.</p>
+                </div>
+                <div style="display:flex;gap:10px;">
+                    <button type="button" id="btn-quick-lecturer" class="staff-action-button" style="background:#24445c;color:#fff;border-color:#24445c;font-weight:600;">
+                        + Thêm hồ sơ Giảng viên
+                    </button>
+                </div>
             </section>
 
-            <!-- Biểu mẫu tạo phiếu -->
+            <!-- Danh sách yêu cầu giữ sách chờ nhận tại quầy -->
+            <section class="staff-panel" id="holds-panel" aria-labelledby="holds-title">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                    <h2 id="holds-title" style="margin:0;">Yêu cầu giữ sách chờ nhận</h2>
+                    <span id="holds-badge" class="book-status-classic is-available" style="font-size:12px;">0 yêu cầu</span>
+                </div>
+                <p class="staff-note">
+                    Sinh viên đã đặt giữ trực tuyến. Khi sinh viên đến quầy, cán bộ kiểm tra thẻ và nhấn <strong>Lập phiếu nhận sách</strong>.
+                </p>
+
+                <div class="staff-table-wrap" tabindex="0" role="region" aria-label="Danh sách yêu cầu giữ sách">
+                    <table class="staff-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Mã sinh viên</th>
+                                <th scope="col">Họ tên</th>
+                                <th scope="col">Tên sách</th>
+                                <th scope="col">Mã cuốn</th>
+                                <th scope="col">Hạn chót nhận</th>
+                                <th scope="col" style="text-align:center;">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="counter-holds-body">
+                            <tr><td colspan="6" style="text-align:center;color:#64748b;">Đang tải danh sách giữ sách...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Biểu mẫu tạo phiếu mượn trực tiếp -->
             <section class="staff-panel" aria-labelledby="borrow-title">
-                <h2 id="borrow-title">Tạo phiếu mượn</h2>
+                <h2 id="borrow-title">Tạo phiếu mượn trực tiếp tại quầy</h2>
 
                 <p class="staff-note counter-hint">
                     <?php if (!empty($students)): ?>
@@ -175,7 +203,7 @@ $today = new DateTimeImmutable(
                     <?php else: ?>
                         Nhập mã số sinh viên đã kích hoạt tài khoản.
                     <?php endif; ?>
-                    Hạn trả do cán bộ chỉ định (mặc định 14 ngày).
+                    Thời hạn mượn mặc định 30 ngày (tối đa 45 ngày). Tự động điều chỉnh tránh cuối tuần.
                 </p>
 
                 <form id="counter-form">
@@ -306,56 +334,52 @@ $today = new DateTimeImmutable(
         </div>
     </main>
 
-    <!-- Hộp xác nhận trả sách hoặc ghi nhận mất -->
+    <!-- Hộp xác nhận trả sách / ghi nhận mất, hư hỏng -->
     <dialog
         class="counter-dialog"
         id="return-dialog"
         aria-labelledby="return-title"
     >
         <form id="return-form">
-            <h2 id="return-title">Xử lý phiếu mượn</h2>
-            <p id="return-description"></p>
+            <h2 id="return-title">Xử lý trả sách / ghi nhận tình trạng</h2>
+            <p id="return-description" style="font-weight:600;color:#24445c;"></p>
 
-            <!-- Ngày xử lý có thể thay đổi để kiểm tra quá hạn mẫu -->
+            <input type="hidden" id="return-detail-id" value="">
+
+            <!-- Tình trạng sách khi trả -->
             <div class="counter-field">
-                <label for="return-date">Ngày xử lý mẫu</label>
-                <input id="return-date" type="date" required>
+                <label for="return-condition">Tình trạng sách khi hoàn trả</label>
+                <select id="return-condition" required>
+                    <option value="SanSang">Bình thường (Sẵn sàng cho mượn lại)</option>
+                    <option value="Hong">Hư hỏng (Rách, ướt, mất trang)</option>
+                    <option value="Mat">Báo mất sách</option>
+                </select>
             </div>
 
-            <!-- Phí bồi thường riêng khi sách bị mất -->
-            <div class="counter-field" id="compensation-field" hidden>
-                <label for="return-compensation">
-                    Phí bồi thường sách mất (đ)
-                </label>
-                <input
-                    id="return-compensation"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value="0"
-                >
+            <!-- Lý do khi sách bị hỏng hoặc mất -->
+            <div class="counter-field" id="return-reason-field" hidden>
+                <label for="return-reason">Lý do ghi nhận (Bắt buộc khi hỏng/mất)</label>
+                <textarea id="return-reason" rows="2" placeholder="Ghi chú chi tiết lý do hoặc biên bản xử lý..."></textarea>
             </div>
 
-            <!-- Chi tiết phí được tính lại khi đổi ngày -->
+            <!-- Chi tiết phí phạt nếu có -->
             <p class="counter-fee" id="return-fee" role="status"></p>
 
             <p class="staff-note">
-                Ngày xử lý có thể thay đổi để thử giao diện.
-                Phí mẫu gồm phí quá hạn và khoản bồi thường được nhập.
-                Chưa ghi nhận thanh toán thật.
+                Sách trả bình thường sẽ được khóa ưu tiên 30 phút cho người vừa trả mượn lại trước khi mở cho toàn bộ độc giả.
             </p>
 
             <!-- Xác nhận hoặc hủy thao tác -->
             <div class="counter-actions">
                 <button class="counter-primary" type="submit">
-                    Xác nhận xử lý mẫu
+                    Xác nhận hoàn tất
                 </button>
                 <button
                     class="staff-action-button"
                     id="cancel-return"
                     type="button"
                 >
-                    Quay lại
+                    Hủy bỏ
                 </button>
             </div>
         </form>

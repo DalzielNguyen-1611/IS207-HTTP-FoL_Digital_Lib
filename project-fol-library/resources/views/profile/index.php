@@ -15,14 +15,17 @@ $student = [
 //Các mục trong trang cá nhân
 $sections = [
     'information' => 'Thông tin',
+    'holds' => 'Sách đang giữ',
     'loans' => 'Sách mượn',
     'favorites' => 'Yêu thích',
     'bookings' => 'Phòng đọc',
 ];
 
-// Đọc dữ liệu mượn sách và sách yêu thích thực tế của tài khoản từ CSDL
+// Đọc dữ liệu mượn sách, giữ sách và sách yêu thích thực tế của tài khoản từ CSDL
 $userId = (int)($authUser['id_tai_khoan'] ?? \App\Core\Session::getUserId() ?? 0);
 $loanRepo = new \App\Repositories\LoanRepository();
+$reservationRepo = new \App\Repositories\ReservationRepository();
+$activeHolds = $reservationRepo->getActiveHoldsByUser($userId);
 $loanGroups = $loanRepo->getUserLoans($userId);
 $favoriteCatalog = $loanRepo->getUserFavorites($userId);
 ?>
@@ -82,18 +85,10 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                 </button>
                 <div class="nav-dropdown-menu" role="menu">
                     <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">📚</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Tra cứu sách</span>
-                            <span class="nav-dropdown-desc">Kho 1.200+ giáo trình, chuyên khảo & luận văn</span>
-                        </div>
+                        <span class="nav-dropdown-title">Tra cứu sách</span>
                     </a>
                     <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">🪑</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                            <span class="nav-dropdown-desc">Đặt chỗ tự học theo ca, xem sơ đồ chỗ trống</span>
-                        </div>
+                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
                     </a>
                 </div>
             </div>
@@ -221,7 +216,80 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                     </p>
                 </section>
 
-                <!-- Sách đang mượn & lịch sử mượn mẫu -->
+                <!-- Sách đang giữ (Yêu cầu giữ sách trực tuyến) -->
+                <section
+                    class="profile-panel"
+                    id="panel-holds"
+                    aria-labelledby="holds-title"
+                    hidden
+                >
+                    <h2 id="holds-title">Sách đang giữ</h2>
+                    <p class="preview-note">
+                        Danh sách tài liệu bạn đã đăng ký giữ trực tuyến. Vui lòng đến Thư viện Khoa Văn học nhận sách trước thời hạn quy định.
+                    </p>
+
+                    <?php if (empty($activeHolds)): ?>
+                        <p class="profile-empty">Bạn hiện không có yêu cầu giữ sách nào.</p>
+                        <p><a class="direction-link" href="/books">Tra cứu sách để đăng ký giữ <svg class="direction-arrow direction-arrow-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m0 0-7-7m7 7-7 7"></path></svg></a></p>
+                    <?php else: ?>
+                        <div class="profile-table-wrap" tabindex="0" role="region" aria-labelledby="holds-title">
+                            <table class="profile-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Tên sách</th>
+                                        <th scope="col">Mã cuốn</th>
+                                        <th scope="col">Thời gian tạo</th>
+                                        <th scope="col">Hạn nhận sách</th>
+                                        <th scope="col">Trạng thái</th>
+                                        <th scope="col" style="text-align:center;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($activeHolds as $hold): ?>
+                                        <tr>
+                                            <th scope="row">
+                                                <a href="/book-detail?id=<?= htmlspecialchars($hold['id_dau_sach'], ENT_QUOTES, 'UTF-8') ?>" style="color:#24445c;text-decoration:none;font-weight:600;">
+                                                    <?= htmlspecialchars($hold['title'], ENT_QUOTES, 'UTF-8') ?>
+                                                </a>
+                                                <div style="font-size:12px;color:#64748b;font-weight:normal;"><?= htmlspecialchars($hold['author'] ?: 'Chưa rõ', ENT_QUOTES, 'UTF-8') ?></div>
+                                            </th>
+                                            <td><span class="meta-code"><?= htmlspecialchars($hold['id_cuon_sach'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                                            <td><?= date('H:i d/m/Y', strtotime($hold['thoi_gian_tao'])) ?></td>
+                                            <td>
+                                                <strong><?= date('H:i d/m/Y', strtotime($hold['thoi_gian_het_han'])) ?></strong>
+                                                <?php if ($hold['trang_thai'] === 'ChoNhan' && (int)$hold['remaining_minutes'] > 0): ?>
+                                                    <div style="font-size:11px;color:#b45309;">(Còn <?= round($hold['remaining_minutes'] / 60, 1) ?> giờ)</div>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <span class="loan-status <?= $hold['trang_thai'] === 'ChoNhan' ? 'is-available' : ($hold['trang_thai'] === 'HetHan' ? 'is-overdue' : '') ?>">
+                                                    <?= match ($hold['trang_thai']) {
+                                                        'ChoNhan' => 'Chờ nhận tại quầy',
+                                                        'DaNhan' => 'Đã nhận sách',
+                                                        'DaHuy' => 'Đã hủy',
+                                                        'HetHan' => 'Hết hạn',
+                                                        default => $hold['trang_thai']
+                                                    } ?>
+                                                </span>
+                                            </td>
+                                            <td style="text-align:center;">
+                                                <?php if ($hold['trang_thai'] === 'ChoNhan'): ?>
+                                                    <button type="button" class="btn-cancel-hold" data-hold-id="<?= (int)$hold['reservation_id'] ?>" style="background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;padding:5px 10px;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600;">
+                                                        Hủy giữ
+                                                    </button>
+                                                <?php else: ?>
+                                                    <span style="color:#94a3b8;font-size:12px;">—</span>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </section>
+
+                <!-- Sách đang mượn & lịch sử mượn -->
                 <section
                     class="profile-panel"
                     id="panel-loans"
@@ -231,7 +299,7 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                     <h2 id="loans-title">Sách mượn</h2>
    
                     <p class="preview-note">
-                        Các phiếu dưới đây là dữ liệu minh họa, chưa liên kết với thao tác đăng ký mượn trên website.
+                        Danh sách các tài liệu đang mượn và lịch sử hoàn trả thực tế kết nối hệ thống Quầy mượn trả Thư viện FoL.
                     </p>
 
                     <?php foreach ($loanGroups as $groupIndex => $group): ?>
@@ -267,6 +335,7 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                                         <th scope="col">Hạn trả</th>
                                         <th scope="col">Ngày trả</th>
                                         <th scope="col">Trạng thái</th>
+                                        <th scope="col" style="text-align:center;">Thao tác</th>
                                     </tr>
                                 </thead>
 
@@ -280,6 +349,9 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                                                     ENT_QUOTES,
                                                     'UTF-8'
                                                 ) ?>
+                                                <?php if (!empty($loan['copy_id'])): ?>
+                                                    <div style="font-size:12px;color:#64748b;font-weight:normal;">Mã cuốn: <?= htmlspecialchars($loan['copy_id'], ENT_QUOTES, 'UTF-8') ?></div>
+                                                <?php endif; ?>
                                             </th>
 
                                             <td><?= htmlspecialchars(
@@ -308,15 +380,27 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                                                         'UTF-8'
                                                     ) ?>
                                                 </span>
-                                                </td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                        <?php endif; ?>
-                    <?php endforeach; ?>
-                </section>
+                                            </td>
+
+                                            <td style="text-align:center;">
+                                                <?php if (!empty($loan['can_renew'])): ?>
+                                                    <button type="button" class="btn-renew-action" data-detail-id="<?= (int)$loan['detail_id'] ?>" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:5px 10px;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600;">
+                                                        Gia hạn
+                                                    </button>
+                                                <?php elseif (!empty($loan['renewal_count'])): ?>
+                                                    <span style="font-size:11px;color:#64748b;">Đã gia hạn</span>
+                                                <?php else: ?>
+                                                    <span style="font-size:12px;color:#94a3b8;">—</span>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </section>
 
                 <!-- Danh sách yêu thích lưu trên trình duyệt -->
                 <section

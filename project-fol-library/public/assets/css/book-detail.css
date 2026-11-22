@@ -52,23 +52,32 @@
    ========================================================================== */
 .detail-layout {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
-    gap: 40px;
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 32px;
     align-items: start;
-    padding-bottom: 36px;
+    padding-bottom: 24px;
     border-bottom: 1px solid #e9dfbf;
+    margin-bottom: 14px;
     background: transparent;
 }
 
-/* Khung bìa sách cố định: tỷ lệ chuẩn sách học thuật */
+/* Cột trái: Khung chứa bìa sách, thống kê tương tác và nút thao tác */
+.detail-aside {
+    width: 140px;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+/* Khung bìa sách cố định: thu gọn 1 nửa kích thước */
 .detail-cover-box {
-    width: 220px;
-    height: 310px;
+    width: 140px;
+    height: 198px;
     border-radius: 6px;
     overflow: hidden;
     background: #f1ebd8;
     border: 1px solid #e2dac0;
-    box-shadow: 0 4px 16px rgba(36, 68, 92, 0.10);
+    box-shadow: 0 4px 14px rgba(36, 68, 92, 0.10);
     flex-shrink: 0;
 }
 
@@ -78,6 +87,80 @@
     height: 100%;
     object-fit: cover;
     object-position: center;
+}
+
+/* ==========================================================================
+   Bảng thống kê tương tác (Lượt mượn & Lượt xem kiểu DSpace Repository)
+   ========================================================================== */
+.detail-stats-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    margin-top: 14px;
+}
+
+.stat-block {
+    display: flex;
+    flex-direction: column;
+}
+
+.stat-label {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.25;
+    margin-bottom: 2px;
+}
+
+.stat-value {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.2;
+    margin-bottom: 2px;
+}
+
+.stat-value.stat-loans {
+    color: #008b8b;
+}
+
+.stat-value.stat-views {
+    color: #800020;
+}
+
+.stat-chart {
+    position: relative;
+    width: 100%;
+    height: 30px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding-right: 4px;
+}
+
+.stat-bar {
+    width: 7px;
+    border-radius: 2px 2px 0 0;
+    z-index: 1;
+    margin-bottom: 1.5px;
+    transition: height 0.3s ease;
+}
+
+.stat-bar-loans {
+    background-color: #008b8b;
+}
+
+.stat-bar-views {
+    background-color: #800020;
+}
+
+.stat-dotted-baseline {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    border-bottom: 1.5px dotted #64748b;
 }
 
 /* ==========================================================================
@@ -168,7 +251,7 @@
 
 .metadata-row {
     display: grid;
-    grid-template-columns: 110px minmax(0, 1fr);
+    grid-template-columns: 120px minmax(0, 1fr);
     gap: 16px;
     padding: 10px 0;
     border-bottom: 1px solid #e9dfbf;
@@ -191,6 +274,53 @@
     line-height: 1.5;
 }
 
+/* Hàng Giới thiệu sách: khít đoạn trống và hỗ trợ xem thêm */
+.metadata-row-intro {
+    align-items: flex-start;
+}
+
+.book-intro-container {
+    position: relative;
+}
+
+.book-intro-text {
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: #475569;
+    text-align: justify;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+}
+
+.book-intro-text.is-expanded {
+    display: block;
+    -webkit-line-clamp: unset;
+}
+
+.btn-intro-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: none;
+    border: none;
+    padding: 4px 0 0;
+    margin-top: 4px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1a5699;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2.5px;
+    transition: color 0.15s ease;
+}
+
+.btn-intro-toggle:hover {
+    color: #24445c;
+}
+
 .meta-code {
     font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
     font-size: 12.5px;
@@ -203,27 +333,34 @@
 }
 
 /* ==========================================================================
-   Thao tác hành động (Nút chính & phụ)
+   Thao tác hành động (Nút chính & phụ đặt ngay dưới biểu đồ cột)
    ========================================================================== */
 .detail-actions {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 10px;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+    width: 100%;
 }
 
 /* Nút chính: Đăng ký mượn (Đồng bộ vàng đồng #efd097 toàn trang) */
 .detail-primary {
-    padding: 11px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 10px 6px;
     border: 1px solid #dec383;
     border-radius: 6px;
     background: #efd097;
     color: #24445c;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    text-align: center;
+    box-sizing: border-box;
+    white-space: nowrap;
     transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
@@ -242,19 +379,28 @@
     background: #e2dac0;
     border-color: #d4cbb3;
     color: #718695;
+    white-space: normal;
+    line-height: 1.3;
 }
 
 /* Nút phụ: Thêm vào yêu thích (Đồng bộ nút phụ viền mảnh) */
 .detail-secondary {
-    padding: 11px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 10px 6px;
     border: 1px solid #d4cbb3;
     border-radius: 6px;
     background: #ffffff;
     color: #24445c;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    text-align: center;
+    box-sizing: border-box;
+    white-space: nowrap;
     transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
@@ -271,94 +417,149 @@
 }
 
 .preview-note {
-    margin: 8px 0 0;
-    font-size: 12px;
+    margin: 6px 0 0;
+    font-size: 11.5px;
     color: #8b9baa;
-    line-height: 1.6;
+    line-height: 1.45;
+    text-align: center;
+}
+
+.preview-note:empty {
+    display: none;
+    margin: 0;
+    padding: 0;
 }
 
 /* ==========================================================================
-   Khu vực vị trí lưu trữ (Unboxed, trực tiếp trên nền trang)
+   Bảng danh mục các bản sách vật lý (Unboxed, viết bình thường)
    ========================================================================== */
-.detail-location {
-    margin-top: 32px;
-    padding: 0;
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
+.detail-copies-section {
+    margin-top: 6px;
+    padding-top: 0;
+    border-top: none;
+    margin-left: 172px;
 }
 
-.location-header h2 {
-    margin: 0 0 6px;
-    font-family: 'Literata', serif;
-    font-size: 22px;
-    font-weight: 600;
-    color: #24445c;
-}
-
-.location-header p {
-    margin: 0 0 22px;
-    font-size: 13.5px;
-    color: #718695;
-}
-
-.location-block {
-    margin-bottom: 22px;
-}
-
-.location-subhead {
-    margin: 0 0 10px;
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 0.8px;
-    text-transform: uppercase;
-    color: #607888;
-}
-
-.shelf-map {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.cell-map {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.shelf-position,
-.cell-position {
-    padding: 14px 10px;
-    border: 1px solid #d4cbb3;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.7);
-    color: #24445c;
-    font-size: 13px;
-    font-weight: 600;
-    text-align: center;
+.copies-header {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    transition: all 0.15s ease;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
 }
 
-.shelf-position.is-selected,
-.cell-position.is-selected {
-    background: #efd097;
-    border-color: #dec383;
+.copies-heading {
+    margin: 0;
+    font-family: 'Literata', serif;
+    font-size: 21px;
+    font-weight: 600;
     color: #24445c;
-    font-weight: 700;
-    box-shadow: 0 2px 6px rgba(36, 68, 92, 0.08);
 }
 
-.selected-badge {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
+.copies-subtext {
+    font-size: 13.5px;
+    color: #64748b;
+}
+
+.copies-toggle-link {
+    background: none;
+    border: none;
+    padding: 0;
     color: #1a5699;
-    text-transform: uppercase;
+    font-size: inherit;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2.5px;
+    transition: color 0.15s ease;
+}
+
+.copies-toggle-link:hover {
+    color: #24445c;
+}
+
+.copies-table-wrapper {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    overflow-x: auto;
+}
+
+.copies-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 14px;
+}
+
+.copies-table th {
+    background: transparent;
+    color: #64748b;
+    font-weight: 600;
+    font-size: 13px;
+    padding: 10px 8px;
+    border-bottom: 1.5px solid #e2dac0;
+    white-space: nowrap;
+}
+
+.copies-table td {
+    padding: 12px 8px;
+    border-bottom: 1px solid #ede7d5;
+    color: #24445c;
+    vertical-align: middle;
+}
+
+.copies-table tbody tr:hover {
+    background: rgba(241, 235, 216, 0.25);
+}
+
+.copy-index {
+    color: #8b9baa;
+    font-weight: 500;
+}
+
+.copy-barcode {
+    font-family: inherit;
+    font-weight: 600;
+    color: #1a5699;
+}
+
+.copy-status-text {
+    font-weight: 500;
+}
+
+.copy-status-text.status-available {
+    color: #15803d;
+}
+
+.copy-status-text.status-borrowed {
+    color: #64748b;
+}
+
+.copy-status-text.status-holding {
+    color: #b45309;
+}
+
+.copy-status-text.status-maintenance {
+    color: #b91c1c;
+}
+
+.copy-status-text.status-lost {
+    color: #991b1b;
+}
+
+.copy-note-col {
+    font-size: 13.5px;
+    color: #64748b;
+}
+
+.copies-empty {
+    font-size: 14px;
+    color: #64748b;
+    padding: 16px 0;
+    margin: 0;
 }
 
 /* ==========================================================================
@@ -366,28 +567,77 @@
    ========================================================================== */
 @media (max-width: 860px) {
     .detail-layout {
-        grid-template-columns: 1fr;
-        gap: 28px;
+        grid-template-columns: 120px minmax(0, 1fr);
+        gap: 20px;
+    }
+
+    .detail-aside {
+        width: 120px;
     }
 
     .detail-cover-box {
-        width: 180px;
-        height: 254px;
+        width: 120px;
+        height: 170px;
     }
 
-    .shelf-map {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+    .detail-primary,
+    .detail-secondary {
+        font-size: 12px;
+        padding: 9px 4px;
+    }
+
+    .detail-copies-section {
+        margin-left: 140px;
     }
 }
 
 @media (max-width: 480px) {
+    .detail-layout {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    .detail-aside {
+        width: 100%;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .detail-cover-box {
+        width: 130px;
+        height: 184px;
+    }
+
+    .detail-stats-panel {
+        width: 100%;
+        max-width: 260px;
+        flex-direction: row;
+        gap: 16px;
+    }
+
+    .stat-block {
+        flex: 1;
+    }
+
     .detail-title {
         font-size: 24px;
+        text-align: center;
+    }
+
+    .detail-author-line {
+        justify-content: center;
     }
 
     .detail-actions {
+        width: 100%;
+        max-width: 260px;
         flex-direction: column;
         align-items: stretch;
+    }
+
+    .detail-copies-section {
+        margin-left: 0;
     }
 
     .detail-primary,
@@ -399,4 +649,263 @@
     .cell-map {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
+
+/* ==========================================================================
+   Hệ thống Thông báo Nổi (Floating Toast Notification) - FoL Digital Library
+   Đồng bộ nhận diện: Navy #24445c & Gold #c8963e & Giấy học thuật #faf7f0
+   ========================================================================== */
+
+.fol-toast-container {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 440px;
+    width: calc(100vw - 32px);
+    pointer-events: none;
+}
+
+@media (max-width: 640px) {
+    .fol-toast-container {
+        top: 16px;
+        right: 16px;
+        left: 16px;
+        width: auto;
+    }
+}
+
+.fol-toast {
+    position: relative;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 12px 36px -6px rgba(36, 68, 92, 0.20), 0 4px 14px rgba(0, 0, 0, 0.08);
+    border: 1px solid #e2dac0;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-start;
+    padding: 16px 16px 14px 16px;
+    gap: 14px;
+    pointer-events: auto;
+    box-sizing: border-box;
+    animation: folToastSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.fol-toast.is-hiding {
+    animation: folToastSlideOut 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes folToastSlideIn {
+    from {
+        transform: translateX(110%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes folToastSlideOut {
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(110%);
+        opacity: 0;
+    }
+}
+
+/* Toast Success (Thành công) */
+.fol-toast.toast-success {
+    border-left: 5px solid #16a34a;
+    background: linear-gradient(135deg, #ffffff 0%, #f7fbf8 100%);
+}
+
+.fol-toast.toast-success .fol-toast-icon-wrap {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #15803d;
+}
+
+/* Toast Error (Thất bại / Lỗi) */
+.fol-toast.toast-error {
+    border-left: 5px solid #dc2626;
+    background: linear-gradient(135deg, #ffffff 0%, #fffbfb 100%);
+}
+
+.fol-toast.toast-error .fol-toast-icon-wrap {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+}
+
+/* Toast Warning (Cảnh báo / Nhắc nhở) */
+.fol-toast.toast-warning {
+    border-left: 5px solid #d97706;
+    background: linear-gradient(135deg, #ffffff 0%, #fffdfa 100%);
+}
+
+.fol-toast.toast-warning .fol-toast-icon-wrap {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #b45309;
+}
+
+/* Toast Info (Thông tin) */
+.fol-toast.toast-info {
+    border-left: 5px solid #2563eb;
+    background: linear-gradient(135deg, #ffffff 0%, #f8faff 100%);
+}
+
+.fol-toast.toast-info .fol-toast-icon-wrap {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+}
+
+.fol-toast-icon-wrap {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.fol-toast-icon-wrap svg {
+    width: 20px;
+    height: 20px;
+}
+
+.fol-toast-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.fol-toast-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1e293b;
+    line-height: 1.35;
+    margin-bottom: 4px;
+}
+
+.fol-toast-message {
+    font-size: 13.5px;
+    color: #475569;
+    line-height: 1.5;
+    word-break: break-word;
+}
+
+.fol-toast-badge {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #0f172a;
+    background: #f1ebd8;
+    border: 1px solid #e2dac0;
+    padding: 1px 7px;
+    border-radius: 5px;
+    margin: 0 2px;
+}
+
+.fol-toast-note {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #e2e8f0;
+    font-size: 12.5px;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fol-toast-note svg {
+    width: 14px;
+    height: 14px;
+    color: #94a3b8;
+    flex-shrink: 0;
+}
+
+.fol-toast-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1a5699;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.fol-toast-action:hover {
+    color: #24445c;
+    text-decoration: underline;
+}
+
+.fol-toast-close {
+    background: transparent;
+    border: none;
+    padding: 4px;
+    color: #94a3b8;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+    margin-top: -2px;
+    margin-right: -4px;
+}
+
+.fol-toast-close:hover {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.fol-toast-close svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* Thanh thời gian (Progress timer bar) */
+.fol-toast-progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+}
+
+.fol-toast-progress-bar {
+    height: 100%;
+    width: 100%;
+    transform-origin: left;
+    transition: transform linear;
+}
+
+.fol-toast.toast-success .fol-toast-progress-bar {
+    background: #16a34a;
+}
+.fol-toast.toast-error .fol-toast-progress-bar {
+    background: #dc2626;
+}
+.fol-toast.toast-warning .fol-toast-progress-bar {
+    background: #d97706;
+}
+.fol-toast.toast-info .fol-toast-progress-bar {
+    background: #2563eb;
 }

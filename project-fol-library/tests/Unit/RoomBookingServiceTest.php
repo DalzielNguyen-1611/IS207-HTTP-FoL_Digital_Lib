@@ -40,9 +40,17 @@ $db->exec(
         thoi_gian_tao TEXT NOT NULL,
         thoi_gian_huy TEXT NULL,
         trang_thai TEXT NOT NULL
+    );
+    CREATE TABLE cai_dat_he_thong (
+        khoa TEXT PRIMARY KEY,
+        gia_tri TEXT NOT NULL,
+        kieu_du_lieu TEXT DEFAULT 'string',
+        mo_ta TEXT NULL,
+        nhom TEXT DEFAULT 'circulation',
+        updated_at TEXT NULL
     );"
 );
-$db->exec("INSERT INTO ca_doc VALUES (1, 'Ca sáng', '07:30:00', '11:30:00', 'HoatDong')");
+$db->exec("INSERT INTO ca_doc VALUES (1, 'Ca sáng', '07:30:00', '11:30:00', 'HoatDong'), (2, 'Ca chiều', '13:00:00', '17:00:00', 'HoatDong'), (3, 'Ca tối', '17:30:00', '21:00:00', 'HoatDong')");
 $db->exec("INSERT INTO cho_ngoi (ma_cho_ngoi, trang_thai) VALUES ('G01', 'HoatDong'), ('G02', 'HoatDong')");
 
 $service = new RoomBookingService(new RoomRepository($db));
@@ -154,13 +162,13 @@ try {
     (new RoomRepository($db))->cancelBooking(
         104,
         $cutoffBooking['id'],
-        $startAt->modify('-23 hours')
+        $startAt->modify('-71 hours')
     );
 } catch (DomainException) {
     $insideCancellationWindow = true;
 }
 if (!$insideCancellationWindow) {
-    throw new RuntimeException('Không được hủy lượt đặt khi còn dưới 24 giờ.');
+    throw new RuntimeException('Không được hủy lượt đặt khi còn dưới 3 ngày.');
 }
 
 $db->exec("INSERT INTO cho_ngoi (ma_cho_ngoi, trang_thai) VALUES ('G04', 'HoatDong')");
@@ -168,10 +176,10 @@ $exactCutoffBooking = $service->createBooking(106, $bookingDate, 1);
 $repository->cancelBooking(
     106,
     $exactCutoffBooking['id'],
-    $startAt->modify('-24 hours')
+    $startAt->modify('-72 hours')
 );
 if ($service->getBookings(106)[0]['status'] !== 'Huy') {
-    throw new RuntimeException('Được phép hủy khi còn đúng 24 giờ trước ca.');
+    throw new RuntimeException('Được phép hủy khi còn đúng 3 ngày trước ca.');
 }
 
 $foreignBookingRejected = false;
@@ -187,6 +195,57 @@ if (!$foreignBookingRejected) {
 $db->exec("UPDATE cho_ngoi SET trang_thai = 'BaoTri'");
 if ($repository->getTotalCapacity() !== 0) {
     throw new RuntimeException('Không được báo sức chứa giả khi toàn bộ ghế ngừng hoạt động.');
+}
+
+// Kiểm thử Admin thay đổi cấu hình n ca/ngày và m ca/tuần
+$db->exec("UPDATE cho_ngoi SET trang_thai = 'HoatDong'");
+$settingsRepo = new \App\Repositories\SettingsRepository($db);
+
+// 1. n = 1: User 201 đặt ca 1 thành công, đặt ca 2 cùng ngày bị từ chối
+$settingsRepo->set('max_room_shifts_per_day', 1);
+$settingsRepo->set('max_room_shifts_per_week', 5);
+\App\Repositories\SettingsRepository::clearCache();
+
+$testUser = 201;
+$service->createBooking($testUser, $bookingDate, 1);
+$dailyLimitRejected = false;
+try {
+    $service->createBooking($testUser, $bookingDate, 2);
+} catch (DomainException $e) {
+    $dailyLimitRejected = str_contains($e->getMessage(), 'tối đa 1 ca');
+}
+if (!$dailyLimitRejected) {
+    throw new RuntimeException('Admin cấu hình n=1 phải chặn đặt ca thứ 2 trong ngày.');
+}
+
+// 2. Admin nâng n = 2: User 201 đặt tiếp ca 2 thành công, đặt ca 3 bị chặn
+$settingsRepo->set('max_room_shifts_per_day', 2);
+\App\Repositories\SettingsRepository::clearCache();
+
+$service->createBooking($testUser, $bookingDate, 2);
+$dailyLimit2Rejected = false;
+try {
+    $service->createBooking($testUser, $bookingDate, 3);
+} catch (DomainException $e) {
+    $dailyLimit2Rejected = str_contains($e->getMessage(), 'tối đa 2 ca');
+}
+if (!$dailyLimit2Rejected) {
+    throw new RuntimeException('Admin cấu hình n=2 phải cho đặt ca 2 và chặn ca thứ 3 trong ngày.');
+}
+
+// 3. Admin hạ m = 2 ca/tuần: User 201 đã có 2 ca trong tuần, đặt ngày khác trong cùng tuần bị chặn
+$settingsRepo->set('max_room_shifts_per_week', 2);
+\App\Repositories\SettingsRepository::clearCache();
+
+$otherDayInWeek = (new DateTimeImmutable($bookingDate, $timeZone))->modify('-1 day')->format('Y-m-d');
+$weeklyLimitRejected = false;
+try {
+    $service->createBooking($testUser, $otherDayInWeek, 1);
+} catch (DomainException $e) {
+    $weeklyLimitRejected = str_contains($e->getMessage(), 'tối đa 2 ca phòng đọc trong một tuần');
+}
+if (!$weeklyLimitRejected) {
+    throw new RuntimeException('Admin cấu hình m=2 phải chặn đặt thêm ca trong cùng tuần.');
 }
 
 echo "PASS: Room booking create, duplicate, capacity, list, cancel and ownership checks." . PHP_EOL;

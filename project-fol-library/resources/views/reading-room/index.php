@@ -18,9 +18,13 @@ $days = $schedule['days'];
 $shifts = $schedule['shifts'];
 $capacity = $schedule['capacity'];
 $selectedWeek = new \DateTimeImmutable($days[0]['date'], new \DateTimeZone('Asia/Ho_Chi_Minh'));
-$nextBookableWeek = (new \DateTimeImmutable('today', new \DateTimeZone('Asia/Ho_Chi_Minh')))
-    ->modify('next monday');
-$isBookableWeek = $selectedWeek->format('Y-m-d') === $nextBookableWeek->format('Y-m-d');
+$today = new \DateTimeImmutable('today', new \DateTimeZone('Asia/Ho_Chi_Minh'));
+$now = new \DateTimeImmutable('now', new \DateTimeZone('Asia/Ho_Chi_Minh'));
+$currentMonday = $today->modify('monday this week');
+$nextMonday = $today->modify('next monday');
+$isCurrentWeek = ((int)$today->format('N') <= 5) && ($selectedWeek->format('Y-m-d') === $currentMonday->format('Y-m-d'));
+$isNextWeek = $selectedWeek->format('Y-m-d') === $nextMonday->format('Y-m-d');
+$isBookableWeek = $isCurrentWeek || $isNextWeek;
 $previousWeek = $selectedWeek->modify('-7 days')->format('Y-m-d');
 $nextWeek = $selectedWeek->modify('+7 days')->format('Y-m-d');
 $csrfToken = \App\Core\Session::get('csrf_token');
@@ -74,18 +78,10 @@ $canBook = \App\Core\Session::isAuthenticated()
                 </button>
                 <div class="nav-dropdown-menu" role="menu">
                     <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">📚</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Tra cứu sách</span>
-                            <span class="nav-dropdown-desc">Kho 1.200+ giáo trình, chuyên khảo & luận văn</span>
-                        </div>
+                        <span class="nav-dropdown-title">Tra cứu sách</span>
                     </a>
                     <a href="/reading-room" class="nav-dropdown-item active" role="menuitem">
-                        <span class="nav-dropdown-icon">🪑</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                            <span class="nav-dropdown-desc">Đặt chỗ tự học theo ca, xem sơ đồ chỗ trống</span>
-                        </div>
+                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
                     </a>
                 </div>
             </div>
@@ -140,21 +136,10 @@ $canBook = \App\Core\Session::isAuthenticated()
         <!-- Giới thiệu & hướng dẫn đặt chỗ -->
         <section class="room-intro">
             <h1>Đặt chỗ phòng đọc</h1>
-            <p>Chọn ngày và ca phù hợp với lịch học của bạn.</p>
         </section>
 
-        <p class="room-notice">
-            Ghế được hệ thống tự động phân bổ. Chỉ có thể đặt chỗ cho tuần kế tiếp.
-            Bạn cần đăng nhập bằng tài khoản sinh viên để đặt.
-        </p>
-
         <!-- Lịch phòng đọc theo ngày và ca -->
-        <section aria-labelledby="schedule-title">
-            <div class="room-heading">
-                <h2 id="schedule-title">Lịch phòng đọc</h2>
-                <span><?= $isBookableWeek ? 'Tuần đang mở đặt chỗ' : 'Chỉ xem lịch · Chưa mở đặt chỗ' ?></span>
-            </div>
-
+        <section aria-label="Lịch phòng đọc">
             <nav class="room-week-navigation" aria-label="Chuyển tuần lịch phòng đọc">
                 <a class="direction-link" href="/reading-room?week=<?= htmlspecialchars($previousWeek, ENT_QUOTES, 'UTF-8') ?>">
                     <svg class="direction-arrow direction-arrow-left" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7"></path></svg> Tuần trước
@@ -170,16 +155,11 @@ $canBook = \App\Core\Session::isAuthenticated()
                 </a>
             </nav>
 
-            <p class="room-help" id="schedule-help">
-                Trên điện thoại, vuốt ngang bảng để xem đủ các ngày.
-            </p>
-
             <div
                 class="room-table-wrap"
                 tabindex="0"
                 role="region"
                 aria-label="Bảng lịch phòng đọc"
-                aria-describedby="schedule-help"
             >
                 <table class="room-table">
                     <caption class="room-caption">
@@ -219,6 +199,12 @@ $canBook = \App\Core\Session::isAuthenticated()
                                     $free = $shift['free'][$dayIndex];
                                     $slotLabel = $day['label'] . ' ' . $day['display']
                                         . ' · ' . $shift['label'] . ' · ' . $shift['time'];
+                                    $shiftStartAt = new \DateTimeImmutable(
+                                        $day['date'] . ' ' . $shift['start'],
+                                        new \DateTimeZone('Asia/Ho_Chi_Minh')
+                                    );
+                                    $isPast = ($shiftStartAt <= $now);
+                                    $isDisabled = ($free === 0 || !$isBookableWeek || $isPast);
                                     ?>
 
                                     <td>
@@ -235,7 +221,7 @@ $canBook = \App\Core\Session::isAuthenticated()
                                                 ENT_QUOTES,
                                                 'UTF-8'
                                             ) ?>"
-                                            <?= ($free === 0 || !$isBookableWeek) ? 'disabled' : '' ?>
+                                            <?= $isDisabled ? 'disabled' : '' ?>
                                             data-start="<?= htmlspecialchars(
                                                 $day['date'] . 'T' . $shift['start'] . ':00+07:00',
                                                 ENT_QUOTES,
@@ -247,12 +233,14 @@ $canBook = \App\Core\Session::isAuthenticated()
                                                 / <?= htmlspecialchars((string) $capacity, ENT_QUOTES, 'UTF-8') ?>
                                                 chỗ đã đặt
                                             </strong>
-                                            <?php if (!$isBookableWeek): ?>
-                                                <span>Chỉ đặt được tuần kế tiếp</span>
+                                            <?php if ($isPast): ?>
+                                                <span>Chọn ca khác</span>
+                                            <?php elseif (!$isBookableWeek): ?>
+                                                <span>Chỉ đặt được tuần này & tuần sau</span>
                                             <?php elseif ($free > 0): ?>
                                                 <span>Đặt chỗ +</span>
                                             <?php else: ?>
-                                                <span>Chọn ca khác</span>
+                                                <span>Hết chỗ</span>
                                             <?php endif; ?>
                                         </button>
                                         <button
