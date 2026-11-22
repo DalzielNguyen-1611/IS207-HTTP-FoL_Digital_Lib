@@ -18,10 +18,10 @@
 | `tests/Unit/ConcurrencyBookingTest.php` | Bộ kiểm thử tự động xác minh chống Overbooking cùng ghế, chống xung đột lịch cùng người dùng và cơ chế Deadlock Retry. |
 | `tests/Unit/SecurityHardeningTest.php` | Bộ kiểm thử tự động xác minh CSRF Token, Rate Limiter, Session Strict Mode, SQL Injection resistance và Upload security. |
 | `tests/Unit/LibraryBusinessLogicTest.php` | Bộ kiểm thử tự động xác minh hạn mức mượn 3 cuốn, chống mượn trùng cuốn, hạn 14 ngày, gia hạn 1 lần +7 ngày, trả sách và Ghost Booking worker. |
-| `docs/SYSTEM_AUDIT_REPORT.md` | Báo cáo kiểm toán kiến trúc, phân loại chi tiết và giải pháp cho 35 vấn đề. |
-| `docs/FIX_CHANGELOG.md` | Nhật ký chi tiết các thay đổi mã nguồn, CSDL và API. |
-| `docs/SECURITY_AND_INTEGRITY_CHECKLIST.md` | Bảng đối chiếu trạng thái (FIXED / ALREADY_SAFE) của toàn bộ 35 vấn đề kèm bằng chứng xác thực. |
-| `docs/TEST_REPORT.md` | Báo cáo kết quả kiểm thử tự động 13 bộ test suites đạt chuẩn 100%. |
+| `docs/2026_11_02_SYSTEM_AUDIT_REPORT.md` | Báo cáo kiểm toán kiến trúc, phân loại chi tiết và giải pháp cho 35 vấn đề. |
+| `docs/2026_11_02_FIX_CHANGELOG.md` | Nhật ký chi tiết các thay đổi mã nguồn, CSDL và API. |
+| `docs/2026_11_02_SECURITY_AND_INTEGRITY_CHECKLIST.md` | Bảng đối chiếu trạng thái (FIXED / ALREADY_SAFE) của toàn bộ 35 vấn đề kèm bằng chứng xác thực. |
+| `docs/2026_11_02_TEST_REPORT.md` | Báo cáo kết quả kiểm thử tự động 13 bộ test suites đạt chuẩn 100%. |
 
 ---
 

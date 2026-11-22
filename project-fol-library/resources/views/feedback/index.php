@@ -77,6 +77,30 @@ $feedbackTypes = [
             font-size: 14px;
             line-height: 1.6;
         }
+        .feedback-layout {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 32px;
+            align-items: flex-start;
+            margin-bottom: 48px;
+        }
+        .feedback-form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        @media (max-width: 860px) {
+            .feedback-layout {
+                grid-template-columns: 1fr;
+                gap: 28px;
+            }
+        }
+        @media (max-width: 540px) {
+            .feedback-form-row {
+                grid-template-columns: 1fr;
+                gap: 0;
+            }
+        }
     </style>
     <link rel="stylesheet" href="/assets/css/footer.css">
 </head>
@@ -104,18 +128,10 @@ $feedbackTypes = [
                 </button>
                 <div class="nav-dropdown-menu" role="menu">
                     <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">📚</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Tra cứu sách</span>
-                            <span class="nav-dropdown-desc">Kho 1.200+ giáo trình, chuyên khảo & luận văn</span>
-                        </div>
+                        <span class="nav-dropdown-title">Tra cứu sách</span>
                     </a>
                     <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">🪑</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                            <span class="nav-dropdown-desc">Đặt chỗ tự học theo ca, xem sơ đồ chỗ trống</span>
-                        </div>
+                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
                     </a>
                 </div>
             </div>
@@ -176,7 +192,7 @@ $feedbackTypes = [
         </section>
 
         <!-- Khối Form & Khối Hướng dẫn -->
-        <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 32px; align-items: flex-start; margin-bottom: 48px;">
+        <div class="feedback-layout">
             <!-- Cột trái: Form gửi ý kiến -->
             <div style="background: white; border: 1px solid #e2e8f0; border-radius: 18px; padding: 32px; box-shadow: 0 4px 12px rgba(36, 68, 92, 0.04);">
                 <div id="feedback-alert" class="toast-success">
@@ -205,7 +221,7 @@ $feedbackTypes = [
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <div class="feedback-form-row">
                         <div class="form-group">
                             <label for="fb-name" class="form-label">Họ và tên <span style="color:#dc2626;">*</span></label>
                             <input type="text" id="fb-name" class="form-input" placeholder="Nguyễn Văn A" required>

@@ -40,6 +40,37 @@ $milestones = [
     <link rel="stylesheet" href="/assets/css/home.css">
     <link rel="stylesheet" href="/assets/css/70years.css">
     <link rel="stylesheet" href="/assets/css/footer.css">
+    <style>
+        .about-mission-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 32px;
+            margin-bottom: 48px;
+        }
+        .cta-btn-group {
+            display: inline-flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        @media (max-width: 768px) {
+            .about-mission-grid {
+                grid-template-columns: 1fr;
+                gap: 24px;
+            }
+        }
+        @media (max-width: 480px) {
+            .cta-btn-group {
+                flex-direction: column;
+                width: 100%;
+            }
+            .cta-btn-group .login-button {
+                width: 100%;
+                text-align: center;
+                box-sizing: border-box;
+            }
+        }
+    </style>
 </head>
 <body>
     <!-- Header: Nhận diện thư viện & điều hướng -->
@@ -65,18 +96,10 @@ $milestones = [
                 </button>
                 <div class="nav-dropdown-menu" role="menu">
                     <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">📚</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Tra cứu sách</span>
-                            <span class="nav-dropdown-desc">Kho 1.200+ giáo trình, chuyên khảo & luận văn</span>
-                        </div>
+                        <span class="nav-dropdown-title">Tra cứu sách</span>
                     </a>
                     <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">🪑</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                            <span class="nav-dropdown-desc">Đặt chỗ tự học theo ca, xem sơ đồ chỗ trống</span>
-                        </div>
+                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
                     </a>
                 </div>
             </div>
@@ -150,7 +173,7 @@ $milestones = [
         </section>
 
         <!-- Sứ mệnh và Giá trị cốt lõi -->
-        <section style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-bottom: 48px;">
+        <section class="about-mission-grid">
             <div style="background: white; border: 1px solid #e2e8f0; border-radius: 18px; padding: 32px; box-shadow: 0 4px 12px rgba(36, 68, 92, 0.04);">
                 <h2 style="font-family: 'Literata', serif; font-size: 22px; color: #24445c; margin-top: 0;">Sứ Mệnh Học Thuật</h2>
                 <p style="font-size: 14.5px; color: #486581; line-height: 1.8;">
@@ -190,7 +213,7 @@ $milestones = [
             <p style="font-size: 15px; max-width: 600px; margin: 0 auto 24px auto; line-height: 1.7;">
                 Đội ngũ cán bộ thư viện Khoa Văn học luôn sẵn sàng đồng hành và giải đáp mọi thắc mắc của bạn đọc trong suốt các ngày làm việc trong tuần.
             </p>
-            <div style="display: inline-flex; gap: 14px;">
+            <div class="cta-btn-group">
                 <a href="/contact" class="login-button support-button-primary" style="font-weight: 600; padding: 12px 24px;">Liên hệ với chúng tôi</a>
                 <a href="/feedback" class="login-button support-button-secondary" style="font-weight: 600; padding: 12px 24px;">Gửi góp ý & đề xuất sách</a>
             </div>

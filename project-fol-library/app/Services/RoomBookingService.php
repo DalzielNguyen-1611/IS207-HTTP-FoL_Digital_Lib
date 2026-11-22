@@ -35,10 +35,15 @@ class RoomBookingService
             throw new DomainException('Ngày đặt chỗ không hợp lệ.');
         }
 
-        $firstDate = (new DateTimeImmutable('today', $timeZone))->modify('next monday');
-        $lastDate = $firstDate->modify('+4 days');
-        if ($bookingDate < $firstDate || $bookingDate > $lastDate) {
-            throw new DomainException('Chỉ có thể đặt chỗ trong lịch từ thứ Hai đến thứ Sáu tuần tới.');
+        $today = new DateTimeImmutable('today', $timeZone);
+        $nextMonday = $today->modify('next monday');
+        $maxDate = $nextMonday->modify('+4 days');
+        if ($bookingDate < $today || $bookingDate > $maxDate) {
+            throw new DomainException('Chỉ có thể đặt chỗ cho các ca trong tuần này hoặc tuần tới.');
+        }
+
+        if ((int)$bookingDate->format('N') > 5) {
+            throw new DomainException('Phòng đọc chỉ mở cửa từ thứ Hai đến thứ Sáu.');
         }
 
         return $this->roomRepository->createBooking(
@@ -62,7 +67,10 @@ class RoomBookingService
     {
         $timeZone = new DateTimeZone('Asia/Ho_Chi_Minh');
         if ($weekStart === null || $weekStart === '') {
-            $startDate = (new DateTimeImmutable('today', $timeZone))->modify('next monday');
+            $today = new DateTimeImmutable('today', $timeZone);
+            $startDate = (int)$today->format('N') >= 6
+                ? $today->modify('next monday')
+                : $today->modify('monday this week');
         } else {
             $startDate = DateTimeImmutable::createFromFormat('!Y-m-d', $weekStart, $timeZone);
             $dateErrors = DateTimeImmutable::getLastErrors();

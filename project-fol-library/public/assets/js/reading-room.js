@@ -27,7 +27,7 @@ function setSlotState(slot, { booked = false, free = Number(slot.dataset.free) }
       : expired
       ? 'Chọn ca khác'
       : !isBookableWeek
-        ? 'Chỉ đặt được tuần kế tiếp'
+        ? 'Chỉ đặt được tuần này & tuần sau'
       : canBook
         ? 'Đặt chỗ +'
         : 'Đăng nhập để đặt'
@@ -176,7 +176,14 @@ if (bookingDialog && bookingDescription && roomFeedback) {
       }
 
       if (!isBookableWeek) {
-        roomFeedback.textContent = 'Chỉ có thể đặt chỗ cho tuần kế tiếp.'
+        roomFeedback.textContent = 'Chỉ có thể đặt chỗ cho tuần này hoặc tuần kế tiếp.'
+        roomFeedback.setAttribute('tabindex', '-1')
+        roomFeedback.focus()
+        return
+      }
+
+      if (Date.parse(slot.dataset.start) <= Date.now()) {
+        roomFeedback.textContent = 'Ca đọc này đã bắt đầu hoặc đã qua. Vui lòng chọn ca khác.'
         roomFeedback.setAttribute('tabindex', '-1')
         roomFeedback.focus()
         return

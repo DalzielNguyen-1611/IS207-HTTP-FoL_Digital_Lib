@@ -19,6 +19,7 @@ $testSuites = [
         'tests/Unit/ConcurrencyBookingTest.php' => 'Đồng thời, Chống Overbooking & Deadlock Retry',
         'tests/Unit/SecurityHardeningTest.php' => 'Bảo mật CSRF, Rate Limiting, Session Fixation & SQLi',
         'tests/Unit/LibraryBusinessLogicTest.php' => 'Nghiệp vụ Mượn/Trả, Hạn mức & Ghost Booking Worker',
+        'tests/Unit/BookCirculationReservationTest.php' => 'Quy trình Mượn/Giữ/Gia hạn/Giảng viên & Phân bổ Công bằng (23 Kịch bản)',
     ],
     'Integration Tests' => [
         'tests/Integration/ViewsDbIntegrationTest.php' => 'Tích hợp 15 Giao diện Views kết nối CSDL thực',

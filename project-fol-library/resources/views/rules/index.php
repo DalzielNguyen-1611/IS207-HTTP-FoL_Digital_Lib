@@ -24,9 +24,14 @@ $ruleCategories = [
     [
         'title' => 'III. Quy định Phòng đọc & Đặt chỗ ngồi',
         'items' => [
-            'Thời gian hoạt động phòng đọc: Phục vụ 3 ca mỗi ngày (Ca sáng: 07:30 - 11:30 | Ca chiều: 13:00 - 17:00 | Ca tối: 17:30 - 21:00).',
-            'Quy định Check-in: Bạn đọc đặt chỗ trực tuyến qua hệ thống phải có mặt và làm thủ tục check-in trong vòng 15 phút đầu của ca. Sau thời gian này, hệ thống sẽ tự động hủy lượt đặt để nhường chỗ cho bạn đọc khác.',
-            'Giữ gìn không gian chung: Giữ im lặng tuyệt đối, chuyển điện thoại sang chế độ rung, không mang đồ ăn có mùi hoặc nước uống không có nắp đậy vào phòng đọc.'
+            'Quy mô phòng đọc & chỗ ngồi: 01 phòng đọc gồm 08 chỗ học tiêu chuẩn (bàn và ghế) mở đặt trước trực tuyến và 02 ghế trống dự phòng / tự do.',
+            'Thời gian & xác nhận đặt chỗ: Mở đặt trước tối đa 01 tuần, hệ thống tự động xác nhận ngay (không cần phê duyệt thủ công) và tự động gửi email thông báo xác nhận chỗ ngồi.',
+            'Hình thức & giới hạn lượt đặt: Đặt theo ca, mỗi bạn đọc được đặt tối đa 01 ca trong một ngày, lịch phục vụ từ thứ Hai đến thứ Sáu.',
+            'Khung giờ các ca đọc: Phục vụ 04 ca học mỗi ngày gồm: Ca 1 (08:00 – 09:40), Ca 2 (09:50 – 11:40), Ca 3 (12:45 – 14:35) và Ca 4 (14:40 – 16:30).',
+            'Quy định chính chủ: Nghiêm cấm đăng ký hộ; bạn đọc phải đăng nhập và sử dụng chính tài khoản của mình để đặt chỗ.',
+            'Thời gian giữ chỗ: Giữ chỗ tối đa 10 phút sau khi ca bắt đầu. Quá 10 phút nếu bạn đọc chưa check-in nhận chỗ, hệ thống sẽ tự động hủy lượt đặt để mở cho bạn đọc khác đăng ký mới.',
+            'Chế tài vi phạm & Đình chỉ: Bạn đọc vi phạm nội quy hoặc đặt phòng nhiều lần (quá 03 lần trong 01 tháng) sẽ bị gửi email thông báo đình chỉ và tạm khóa quyền đăng ký mới trong vòng 30 ngày tiếp theo kể từ ngày nhận mail.',
+            'Quy định hủy chỗ: Bạn đọc có thể chủ động hủy lượt đặt trên hệ thống trước thời gian bắt đầu ca đọc ít nhất 03 ngày.'
         ]
     ],
     [
@@ -52,6 +57,25 @@ $ruleCategories = [
     <link rel="stylesheet" href="/assets/css/home.css">
     <link rel="stylesheet" href="/assets/css/70years.css">
     <link rel="stylesheet" href="/assets/css/footer.css">
+    <style>
+        .cta-btn-group {
+            display: inline-flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        @media (max-width: 480px) {
+            .cta-btn-group {
+                flex-direction: column;
+                width: 100%;
+            }
+            .cta-btn-group .login-button {
+                width: 100%;
+                text-align: center;
+                box-sizing: border-box;
+            }
+        }
+    </style>
 </head>
 <body>
     <!-- Header: Nhận diện thư viện & điều hướng -->
@@ -77,18 +101,10 @@ $ruleCategories = [
                 </button>
                 <div class="nav-dropdown-menu" role="menu">
                     <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">📚</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Tra cứu sách</span>
-                            <span class="nav-dropdown-desc">Kho 1.200+ giáo trình, chuyên khảo & luận văn</span>
-                        </div>
+                        <span class="nav-dropdown-title">Tra cứu sách</span>
                     </a>
                     <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">🪑</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                            <span class="nav-dropdown-desc">Đặt chỗ tự học theo ca, xem sơ đồ chỗ trống</span>
-                        </div>
+                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
                     </a>
                 </div>
             </div>
@@ -169,7 +185,7 @@ $ruleCategories = [
         <section class="page-support-panel" style="border-radius: 18px; padding: 28px; text-align: center;">
             <h3 style="font-size: 17px; color: #24445c; margin: 0 0 8px 0;">Bạn có thắc mắc hoặc cần khiếu nại về các quy định trên?</h3>
             <p style="font-size: 14px; color: #718695; margin: 0 0 16px 0;">Cán bộ thư viện luôn tôn trọng và lắng nghe mọi ý kiến đóng góp của bạn đọc để hoàn thiện dịch vụ.</p>
-            <div style="display: inline-flex; gap: 12px;">
+            <div class="cta-btn-group">
                 <a href="/feedback" class="login-button support-button-primary" style="font-weight: 600;">Gửi ý kiến đóng góp</a>
                 <a href="/reading-room" class="login-button support-button-secondary" style="font-weight: 600;">Đặt chỗ phòng đọc ngay</a>
             </div>

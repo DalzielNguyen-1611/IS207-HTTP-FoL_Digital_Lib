@@ -1,5 +1,6 @@
 # BẢNG KIỂM TRA BẢO MẬT & TOÀN VẸN HỆ THỐNG (SECURITY & INTEGRITY CHECKLIST)
 ## Dự án: Hệ thống Thư viện Khoa Văn học (FoL Digital Library)
+**Ngày kiểm tra:** 02/11/2026  
 **Trạng thái kiểm tra:** Hoàn tất 100% (35/35 vấn đề)  
 **Tỷ lệ đạt chuẩn:** 35/35 (0 UNRESOLVED)  
 

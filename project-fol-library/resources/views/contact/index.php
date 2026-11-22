@@ -37,6 +37,25 @@ $contactCards = [
     <link rel="stylesheet" href="/assets/css/home.css">
     <link rel="stylesheet" href="/assets/css/70years.css">
     <link rel="stylesheet" href="/assets/css/footer.css">
+    <style>
+        .cta-btn-group {
+            display: inline-flex;
+            gap: 14px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        @media (max-width: 480px) {
+            .cta-btn-group {
+                flex-direction: column;
+                width: 100%;
+            }
+            .cta-btn-group .login-button {
+                width: 100%;
+                text-align: center;
+                box-sizing: border-box;
+            }
+        }
+    </style>
 </head>
 <body>
     <!-- Header: Nhận diện thư viện & điều hướng -->
@@ -62,18 +81,10 @@ $contactCards = [
                 </button>
                 <div class="nav-dropdown-menu" role="menu">
                     <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">📚</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Tra cứu sách</span>
-                            <span class="nav-dropdown-desc">Kho 1.200+ giáo trình, chuyên khảo & luận văn</span>
-                        </div>
+                        <span class="nav-dropdown-title">Tra cứu sách</span>
                     </a>
                     <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-icon">🪑</span>
-                        <div class="nav-dropdown-text">
-                            <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                            <span class="nav-dropdown-desc">Đặt chỗ tự học theo ca, xem sơ đồ chỗ trống</span>
-                        </div>
+                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
                     </a>
                 </div>
             </div>
@@ -156,7 +167,7 @@ $contactCards = [
                 <p style="font-size: 14px; color: #718695; margin: 0 0 24px 0;">
                     Bạn cần liên hệ mượn tài liệu lưu trữ đặc biệt, đăng ký hướng dẫn sử dụng thư viện hoặc đề xuất mượn liên thư viện?
                 </p>
-                <div style="display: inline-flex; gap: 14px; justify-content: center;">
+                <div class="cta-btn-group">
                     <a href="mailto:khoavan@ussh.edu.vn" class="login-button support-button-primary" style="font-weight: 600; padding: 12px 24px;">Gửi email trực tiếp</a>
                     <a href="/feedback" class="login-button support-button-secondary" style="font-weight: 600; padding: 12px 24px;">Gửi biểu mẫu góp ý & đề xuất</a>
                 </div>

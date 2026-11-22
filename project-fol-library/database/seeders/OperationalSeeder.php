@@ -27,22 +27,30 @@ class OperationalSeeder
             ON DUPLICATE KEY UPDATE `ten_phong` = VALUES(`ten_phong`), `trang_thai` = VALUES(`trang_thai`);");
 
         // 2. Chỗ ngồi (40 ghế: G01 -> G40)
+        // 2. 8 chỗ học (bàn và ghế) và 2 ghế trống dự phòng
         $seatValues = [];
-        for ($i = 1; $i <= 40; $i++) {
+        for ($i = 1; $i <= 8; $i++) {
             $seatCode = sprintf('G%02d', $i);
-            $seatValues[] = sprintf("(%d, 1, '%s', 'Ghế bàn tiêu chuẩn %s', 'HoatDong')", $i, $seatCode, $seatCode);
+            $seatValues[] = sprintf("(%d, 1, '%s', 'Bàn và ghế học tiêu chuẩn %s', 'HoatDong')", $i, $seatCode, $seatCode);
+        }
+        $seatValues[] = "(9, 1, 'G09', 'Ghế trống dự phòng 01', 'TuDo')";
+        $seatValues[] = "(10, 1, 'G10', 'Ghế trống dự phòng 02', 'TuDo')";
+        for ($i = 11; $i <= 40; $i++) {
+            $seatCode = sprintf('G%02d', $i);
+            $seatValues[] = sprintf("(%d, 1, '%s', 'Ghế không sử dụng %s', 'NgungHoatDong')", $i, $seatCode, $seatCode);
         }
         $db->exec("INSERT INTO `cho_ngoi` (`id_cho_ngoi`, `id_phong`, `ma_cho_ngoi`, `mo_ta`, `trang_thai`) VALUES \n" .
             implode(",\n", $seatValues) .
-            "\nON DUPLICATE KEY UPDATE `trang_thai` = VALUES(`trang_thai`);");
+            "\nON DUPLICATE KEY UPDATE `mo_ta` = VALUES(`mo_ta`), `trang_thai` = VALUES(`trang_thai`);");
 
-        // 3. Ba ca đọc theo nội quy phòng đọc
+        // 3. 4 ca đọc theo quy định phòng đọc (8h-9h40, 9h50-11h40, 12h45-14h35, 14h40-16h30)
         $db->exec("INSERT INTO `ca_doc` (`id_ca_doc`, `ten_ca`, `gio_bat_dau`, `gio_ket_thuc`, `trang_thai`) VALUES
-            (1, 'Ca sáng', '07:30:00', '11:30:00', 'HoatDong'),
-            (2, 'Ca chiều', '13:00:00', '17:00:00', 'HoatDong'),
-            (3, 'Ca tối', '17:30:00', '21:00:00', 'HoatDong')
-            ON DUPLICATE KEY UPDATE `gio_bat_dau` = VALUES(`gio_bat_dau`), `gio_ket_thuc` = VALUES(`gio_ket_thuc`), `trang_thai` = VALUES(`trang_thai`);");
-        $db->exec("UPDATE `ca_doc` SET `trang_thai` = 'NgungHoatDong' WHERE `id_ca_doc` > 3 AND `trang_thai` = 'HoatDong';");
+            (1, 'Ca 1', '08:00:00', '09:40:00', 'HoatDong'),
+            (2, 'Ca 2', '09:50:00', '11:40:00', 'HoatDong'),
+            (3, 'Ca 3', '12:45:00', '14:35:00', 'HoatDong'),
+            (4, 'Ca 4', '14:40:00', '16:30:00', 'HoatDong')
+            ON DUPLICATE KEY UPDATE `ten_ca` = VALUES(`ten_ca`), `gio_bat_dau` = VALUES(`gio_bat_dau`), `gio_ket_thuc` = VALUES(`gio_ket_thuc`), `trang_thai` = VALUES(`trang_thai`);");
+        $db->exec("UPDATE `ca_doc` SET `trang_thai` = 'NgungHoatDong' WHERE `id_ca_doc` > 4 AND `trang_thai` = 'HoatDong';");
 
         if ($withSampleTransactions) {
             // Đảm bảo có bạn đọc sinh viên mẫu hoạt động (user 3 & user 4)

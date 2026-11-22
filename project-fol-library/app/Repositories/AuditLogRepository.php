@@ -25,9 +25,13 @@ class AuditLogRepository
         string $action,
         string $targetTable,
         ?string $targetId = null,
-        ?string $description = null,
+        string|array|null $description = null,
         ?string $ipAddress = null
     ): bool {
+        $descString = is_array($description)
+            ? json_encode($description, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            : $description;
+
         $stmt = $this->db->prepare(
             'INSERT INTO `nhat_ky_hoat_dong`
              (`id_nguoi_dung`, `hanh_dong`, `doi_tuong`, `id_doi_tuong`, `mo_ta`, `dia_chi_ip`, `thoi_gian`)
@@ -39,7 +43,7 @@ class AuditLogRepository
             ':action' => $action,
             ':target_table' => $targetTable,
             ':target_id' => $targetId,
-            ':description' => $description,
+            ':description' => $descString,
             ':ip' => $ipAddress ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1')
         ]);
     }

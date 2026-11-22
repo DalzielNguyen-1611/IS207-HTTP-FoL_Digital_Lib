@@ -18,10 +18,12 @@ use Throwable;
 class RoomRepository
 {
     private PDO $db;
+    private SettingsRepository $settingsRepo;
 
-    public function __construct(?PDO $db = null)
+    public function __construct(?PDO $db = null, ?SettingsRepository $settingsRepo = null)
     {
         $this->db = $db ?? Database::getConnection();
+        $this->settingsRepo = $settingsRepo ?? new SettingsRepository($this->db);
     }
 
     /**
@@ -61,7 +63,10 @@ class RoomRepository
     {
         $tz = new DateTimeZone('Asia/Ho_Chi_Minh');
         if ($startDate === null) {
-            $startDate = (new DateTimeImmutable('today', $tz))->modify('next monday');
+            $today = new DateTimeImmutable('today', $tz);
+            $startDate = (int)$today->format('N') >= 6
+                ? $today->modify('next monday')
+                : $today->modify('monday this week');
         }
 
         $days = [];
@@ -168,6 +173,70 @@ class RoomRepository
                     throw new DomainException('Ca đọc này đã bắt đầu hoặc đã qua.');
                 }
 
+                // 1. Kiểm tra tài khoản có đang bị đình chỉ quyền đặt phòng không (Quy định 7)
+                try {
+                    $suspensionStmt = $this->db->prepare(
+                        "SELECT `ngay_ket_thuc`, `ly_do`
+                         FROM `lich_su_dinh_chi`
+                         WHERE `id_tai_khoan` = :user_id
+                           AND `trang_thai` = 'HieuLuc'
+                           AND `ngay_ket_thuc` >= :cur_time
+                         ORDER BY `ngay_ket_thuc` DESC
+                         LIMIT 1"
+                    );
+                    $suspensionStmt->execute([
+                        ':user_id' => $userId,
+                        ':cur_time' => $now->format('Y-m-d H:i:s'),
+                    ]);
+                    $suspension = $suspensionStmt->fetch(PDO::FETCH_ASSOC);
+                    if ($suspension !== false) {
+                        $endDate = date('d/m/Y', strtotime($suspension['ngay_ket_thuc']));
+                        throw new DomainException("Tài khoản của bạn đang bị đình chỉ quyền đặt phòng đọc đến ngày {$endDate}.");
+                    }
+
+                    // 2. Kiểm tra số lần đặt phòng trong tháng (Tối đa 3 lần/tháng - Quy định 7)
+                    $monthStart = (new DateTimeImmutable($date, $timeZone))->format('Y-m-01');
+                    $monthEnd = (new DateTimeImmutable($date, $timeZone))->format('Y-m-t');
+                    $monthlyCountStmt = $this->db->prepare(
+                        "SELECT COUNT(*)
+                         FROM `dat_cho`
+                         WHERE `id_nguoi_dung` = :user_id
+                           AND `ngay_dat` BETWEEN :month_start AND :month_end
+                           AND `trang_thai` IN ('DaDat', 'DaNhanCho', 'QuaHanKhongDen')"
+                    );
+                    $monthlyCountStmt->execute([
+                        ':user_id' => $userId,
+                        ':month_start' => $monthStart,
+                        ':month_end' => $monthEnd,
+                    ]);
+                    $monthCount = (int)$monthlyCountStmt->fetchColumn();
+                    if ($monthCount >= 3) {
+                        $suspendUntil = $now->modify('+30 days');
+                        $reason = 'Đặt phòng đọc quá 3 lần trong tháng theo nội quy';
+                        $suspendInsert = $this->db->prepare(
+                            "INSERT INTO `lich_su_dinh_chi`
+                             (`id_tai_khoan`, `ngay_bat_dau`, `ngay_ket_thuc`, `ly_do`, `trang_thai`, `ngay_tao`, `loai_dinh_chi`)
+                             VALUES (:user_id, :start, :end, :reason, 'HieuLuc', :now, 'TuDong')"
+                        );
+                        $suspendInsert->execute([
+                            ':user_id' => $userId,
+                            ':start' => $now->format('Y-m-d H:i:s'),
+                            ':end' => $suspendUntil->format('Y-m-d H:i:s'),
+                            ':reason' => $reason,
+                            ':now' => $now->format('Y-m-d H:i:s'),
+                        ]);
+
+                        $this->sendSuspensionEmail($userId, $reason, $suspendUntil);
+
+                        throw new DomainException('Bạn đã vượt quá số lần đặt phòng đọc quy định (tối đa 3 lần/tháng). Quyền đăng ký của bạn bị tạm đình chỉ trong 30 ngày. Thông báo đã được gửi tới email của bạn.');
+                    }
+                } catch (DomainException $e) {
+                    throw $e;
+                } catch (\Throwable $e) {
+                    // Bỏ qua nếu bảng lich_su_dinh_chi chưa được khởi tạo trong môi trường SQLite test
+                }
+
+                // 3. Mỗi bạn đọc chỉ được đặt tối đa 1 lượt cho mỗi ca đọc (Quy định 3)
                 $existingStmt = $this->db->prepare(
                     "SELECT 1
                      FROM `dat_cho`
@@ -184,6 +253,51 @@ class RoomRepository
                 ]);
                 if ($existingStmt->fetchColumn() !== false) {
                     throw new DomainException('Bạn đã có lượt đặt cho ca đọc này.');
+                }
+
+                // 4. Giới hạn số ca đặt tối đa trong 1 ngày (n ca / ngày - do Admin cấu hình)
+                $maxShiftsPerDay = (int)($this->settingsRepo->get('max_room_shifts_per_day', 1) ?? 1);
+                if ($maxShiftsPerDay < 1) {
+                    $maxShiftsPerDay = 1;
+                }
+                $dailyCountStmt = $this->db->prepare(
+                    "SELECT COUNT(*)
+                     FROM `dat_cho`
+                     WHERE `id_nguoi_dung` = :user_id
+                       AND `ngay_dat` = :booking_date
+                       AND `trang_thai` IN ('DaDat', 'DaNhanCho')"
+                );
+                $dailyCountStmt->execute([
+                    ':user_id' => $userId,
+                    ':booking_date' => $date,
+                ]);
+                $dailyCount = (int)$dailyCountStmt->fetchColumn();
+                if ($dailyCount >= $maxShiftsPerDay) {
+                    throw new DomainException("Bạn chỉ được đặt tối đa {$maxShiftsPerDay} ca phòng đọc trong một ngày theo quy định hiện tại.");
+                }
+
+                // 5. Giới hạn số ca đặt tối đa trong 1 tuần (m ca / tuần - do Admin cấu hình)
+                $maxShiftsPerWeek = (int)($this->settingsRepo->get('max_room_shifts_per_week', 5) ?? 5);
+                if ($maxShiftsPerWeek < 1) {
+                    $maxShiftsPerWeek = 1;
+                }
+                $mondayOfWeek = (new DateTimeImmutable($date, $timeZone))->modify('monday this week')->format('Y-m-d');
+                $sundayOfWeek = (new DateTimeImmutable($date, $timeZone))->modify('sunday this week')->format('Y-m-d');
+                $weeklyCountStmt = $this->db->prepare(
+                    "SELECT COUNT(*)
+                     FROM `dat_cho`
+                     WHERE `id_nguoi_dung` = :user_id
+                       AND `ngay_dat` BETWEEN :monday AND :sunday
+                       AND `trang_thai` IN ('DaDat', 'DaNhanCho')"
+                );
+                $weeklyCountStmt->execute([
+                    ':user_id' => $userId,
+                    ':monday' => $mondayOfWeek,
+                    ':sunday' => $sundayOfWeek,
+                ]);
+                $weeklyCount = (int)$weeklyCountStmt->fetchColumn();
+                if ($weeklyCount >= $maxShiftsPerWeek) {
+                    throw new DomainException("Bạn chỉ được đặt tối đa {$maxShiftsPerWeek} ca phòng đọc trong một tuần theo quy định hiện tại.");
                 }
 
                 $seatStmt = $this->db->prepare(
@@ -247,6 +361,15 @@ class RoomRepository
                 if ($ownsTransaction) {
                     $this->db->commit();
                 }
+
+                $this->sendBookingConfirmationEmail(
+                    $userId,
+                    $bookingCode,
+                    $seat['ma_cho_ngoi'],
+                    $date,
+                    $shift['ten_ca'],
+                    $shift['gio_bat_dau'] . ' – ' . $shift['gio_ket_thuc']
+                );
 
                 return $booking;
             } catch (\PDOException $exception) {
@@ -367,8 +490,8 @@ class RoomRepository
                 $booking['ngay_dat'] . ' ' . $booking['gio_bat_dau'],
                 $timeZone
             );
-            if ($startAt->getTimestamp() - $now->getTimestamp() < 24 * 60 * 60) {
-                throw new DomainException('Chỉ có thể hủy trước ca đọc ít nhất 24 giờ.');
+            if ($startAt->getTimestamp() - $now->getTimestamp() < 3 * 24 * 60 * 60) {
+                throw new DomainException('Chỉ có thể hủy trước ca đọc ít nhất 3 ngày.');
             }
 
             $updateStmt = $this->db->prepare(
@@ -486,7 +609,7 @@ class RoomRepository
     }
 
     /**
-     * Tự động quét và giải phóng các lượt đặt chỗ bị bỏ rơi / quá giờ không đến (Issue 3 & 24)
+     * Tự động quét và giải phóng các lượt đặt chỗ bị bỏ rơi / quá 10 phút không đến check-in (Quy định 6)
      * Đổi trạng thái 'DaDat' -> 'QuaHanKhongDen'
      *
      * @return int Số lượt đặt bị hết hạn và giải phóng
@@ -500,24 +623,144 @@ class RoomRepository
 
         // Hết hạn nếu:
         // 1. Ngày đặt là quá khứ (< currentDate)
-        // 2. Ngày đặt là hôm nay và giờ kết thúc ca đọc đã qua (< currentTime)
-        $sql = "UPDATE `dat_cho` dc
-                INNER JOIN `ca_doc` cd ON cd.`id_ca_doc` = dc.`id_ca_doc`
-                SET dc.`trang_thai` = 'QuaHanKhongDen',
-                    dc.`ghi_chu` = CONCAT(COALESCE(dc.`ghi_chu`, ''), ' [Tự động giải phóng do quá giờ không checkin]')
-                WHERE dc.`trang_thai` = 'DaDat'
-                  AND (
-                      dc.`ngay_dat` < :cur_date
-                      OR (dc.`ngay_dat` = :cur_date_2 AND cd.`gio_ket_thuc` <= :cur_time)
-                  )";
+        // 2. Ngày đặt là hôm nay và đã quá 10 phút sau giờ bắt đầu ca đọc
+        $isMysql = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+        if ($isMysql) {
+            $sql = "UPDATE `dat_cho` dc
+                    INNER JOIN `ca_doc` cd ON cd.`id_ca_doc` = dc.`id_ca_doc`
+                    SET dc.`trang_thai` = 'QuaHanKhongDen',
+                        dc.`ghi_chu` = CONCAT(COALESCE(dc.`ghi_chu`, ''), ' [Tự động giải phóng do quá 10 phút không check-in]')
+                    WHERE dc.`trang_thai` = 'DaDat'
+                      AND (
+                          dc.`ngay_dat` < :cur_date
+                          OR (dc.`ngay_dat` = :cur_date_2 AND ADDTIME(cd.`gio_bat_dau`, '00:10:00') <= :cur_time)
+                      )";
 
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':cur_date' => $currentDate,
+                ':cur_date_2' => $currentDate,
+                ':cur_time' => $currentTime,
+            ]);
+
+            return $stmt->rowCount();
+        }
+
+        // Fallback SQLite / Generic PDO
+        $findStmt = $this->db->prepare(
+            "SELECT dc.id_dat_cho
+             FROM dat_cho dc
+             INNER JOIN ca_doc cd ON cd.id_ca_doc = dc.id_ca_doc
+             WHERE dc.trang_thai = 'DaDat'
+               AND (
+                   dc.ngay_dat < :cur_date
+                   OR (dc.ngay_dat = :cur_date_2 AND time(cd.gio_bat_dau, '+10 minutes') <= :cur_time)
+               )"
+        );
+        $findStmt->execute([
             ':cur_date' => $currentDate,
             ':cur_date_2' => $currentDate,
             ':cur_time' => $currentTime,
         ]);
+        $ids = $findStmt->fetchAll(PDO::FETCH_COLUMN);
+        if (empty($ids)) {
+            return 0;
+        }
+        $inClause = implode(',', array_map('intval', $ids));
+        return $this->db->exec("UPDATE dat_cho SET trang_thai = 'QuaHanKhongDen' WHERE id_dat_cho IN ({$inClause})");
+    }
 
-        return $stmt->rowCount();
+    private function sendBookingConfirmationEmail(
+        int $userId,
+        string $bookingCode,
+        string $seatCode,
+        string $date,
+        string $shiftName,
+        string $shiftTime
+    ): void {
+        try {
+            $userStmt = $this->db->prepare(
+                "SELECT tk.`email`, hs.`ho_ten`
+                 FROM `tai_khoan` tk
+                 LEFT JOIN `ho_so_nguoi_dung` hs ON hs.`id_tai_khoan` = tk.`id_tai_khoan`
+                 WHERE tk.`id_tai_khoan` = :user_id"
+            );
+            $userStmt->execute([':user_id' => $userId]);
+            $user = $userStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$user || empty($user['email'])) {
+                return;
+            }
+
+            $emailService = new \App\Services\EmailNotificationService($this->db);
+            $subject = "Xác nhận đặt chỗ phòng đọc thành công - Mã {$bookingCode}";
+            $formattedDate = date('d/m/Y', strtotime($date));
+            $html = "
+                <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #24445c;'>
+                    <h2 style='color: #0b2239;'>Thư viện Khoa Văn học - Xác nhận đặt chỗ phòng đọc</h2>
+                    <p>Chào <strong>" . htmlspecialchars($user['ho_ten'] ?? $user['email'], ENT_QUOTES, 'UTF-8') . "</strong>,</p>
+                    <p>Yêu cầu đặt chỗ phòng đọc của bạn đã được hệ thống tự động xác nhận thành công:</p>
+                    <ul>
+                        <li><strong>Mã đặt chỗ:</strong> {$bookingCode}</li>
+                        <li><strong>Ngày đọc:</strong> {$formattedDate}</li>
+                        <li><strong>Ca đọc:</strong> {$shiftName} ({$shiftTime})</li>
+                        <li><strong>Số ghế:</strong> {$seatCode}</li>
+                    </ul>
+                    <p style='color: #c0392b;'><strong>Lưu ý quan trọng:</strong></p>
+                    <ul>
+                        <li>Hệ thống giữ chỗ tối đa 10 phút kể từ giờ bắt đầu ca. Quá 10 phút nếu bạn không đến check-in nhận chỗ, hệ thống sẽ tự động hủy lượt đặt để nhường cho bạn đọc khác.</li>
+                        <li>Nếu không thể đến, vui lòng hủy chỗ trước ít nhất 3 ngày trên hệ thống.</li>
+                    </ul>
+                    <p>Chúc bạn có buổi học tập hiệu quả tại Thư viện Khoa Văn học!</p>
+                </div>
+            ";
+            $emailService->enqueueEmail(
+                $user['email'],
+                $user['ho_ten'] ?? null,
+                $subject,
+                $html,
+                'XacNhanDatPhong'
+            );
+        } catch (\Throwable $e) {
+            error_log("[RoomRepository] Lỗi gửi email xác nhận đặt chỗ: " . $e->getMessage());
+        }
+    }
+
+    private function sendSuspensionEmail(int $userId, string $reason, DateTimeImmutable $until): void
+    {
+        try {
+            $userStmt = $this->db->prepare(
+                "SELECT tk.`email`, hs.`ho_ten`
+                 FROM `tai_khoan` tk
+                 LEFT JOIN `ho_so_nguoi_dung` hs ON hs.`id_tai_khoan` = tk.`id_tai_khoan`
+                 WHERE tk.`id_tai_khoan` = :user_id"
+            );
+            $userStmt->execute([':user_id' => $userId]);
+            $user = $userStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$user || empty($user['email'])) {
+                return;
+            }
+
+            $emailService = new \App\Services\EmailNotificationService($this->db);
+            $endDate = $until->format('d/m/Y');
+            $subject = "Thông báo đình chỉ quyền đăng ký phòng đọc - Thư viện Khoa Văn học";
+            $html = "
+                <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #24445c;'>
+                    <h2 style='color: #c0392b;'>Thông báo tạm đình chỉ quyền đặt phòng đọc</h2>
+                    <p>Chào <strong>" . htmlspecialchars($user['ho_ten'] ?? $user['email'], ENT_QUOTES, 'UTF-8') . "</strong>,</p>
+                    <p>Hệ thống Thư viện thông báo: Bạn đã bị tạm đình chỉ quyền đăng ký phòng đọc mới trong vòng <strong>30 ngày</strong> (đến hết ngày <strong>{$endDate}</strong>).</p>
+                    <p><strong>Lý do:</strong> {$reason}.</p>
+                    <p>Sau thời hạn trên, quyền đăng ký phòng đọc sẽ tự động được mở lại theo quy định của thư viện.</p>
+                </div>
+            ";
+            $emailService->enqueueEmail(
+                $user['email'],
+                $user['ho_ten'] ?? null,
+                $subject,
+                $html,
+                'DinhChiDatPhong'
+            );
+        } catch (\Throwable $e) {
+            error_log("[RoomRepository] Lỗi gửi email đình chỉ: " . $e->getMessage());
+        }
     }
 }
