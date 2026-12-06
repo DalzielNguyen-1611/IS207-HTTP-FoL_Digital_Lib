@@ -250,15 +250,15 @@ document.addEventListener('click', async (event) => {
         })
         const data = await res.json()
         if (data.success) {
-            alert(data.message)
+            folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message })
             location.reload()
         } else {
-            alert('Lỗi: ' + data.message)
+            folToast({ type: (String('Lỗi: ' + data.message).toLowerCase().includes("thành công") || String('Lỗi: ' + data.message).toLowerCase().includes("hoàn tất") || String('Lỗi: ' + data.message).toLowerCase().includes("đã lưu") || String('Lỗi: ' + data.message).toLowerCase().includes("đã thêm") || String('Lỗi: ' + data.message).toLowerCase().includes("đã xóa") || String('Lỗi: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi: ' + data.message })
             cancelBtn.disabled = false
             cancelBtn.textContent = 'Hủy giữ'
         }
     } catch (err) {
-        alert('Lỗi kết nối khi hủy yêu cầu giữ sách.')
+        folToast({ type: (String('Lỗi kết nối khi hủy yêu cầu giữ sách.').toLowerCase().includes("thành công") || String('Lỗi kết nối khi hủy yêu cầu giữ sách.').toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi hủy yêu cầu giữ sách.').toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi hủy yêu cầu giữ sách.').toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi hủy yêu cầu giữ sách.').toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi hủy yêu cầu giữ sách.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi hủy yêu cầu giữ sách.' })
         cancelBtn.disabled = false
         cancelBtn.textContent = 'Hủy giữ'
     }
@@ -277,7 +277,7 @@ document.addEventListener('click', async (event) => {
 
     const days = parseInt(input.trim(), 10)
     if (isNaN(days) || days < 3 || days > 5) {
-        alert('Số ngày gia hạn không hợp lệ. Vui lòng nhập từ 3 đến 5 ngày theo quy chế thư viện.')
+        folToast({ type: (String('Số ngày gia hạn không hợp lệ. Vui lòng nhập từ 3 đến 5 ngày theo quy chế thư viện.').toLowerCase().includes("thành công") || String('Số ngày gia hạn không hợp lệ. Vui lòng nhập từ 3 đến 5 ngày theo quy chế thư viện.').toLowerCase().includes("hoàn tất") || String('Số ngày gia hạn không hợp lệ. Vui lòng nhập từ 3 đến 5 ngày theo quy chế thư viện.').toLowerCase().includes("đã lưu") || String('Số ngày gia hạn không hợp lệ. Vui lòng nhập từ 3 đến 5 ngày theo quy chế thư viện.').toLowerCase().includes("đã thêm") || String('Số ngày gia hạn không hợp lệ. Vui lòng nhập từ 3 đến 5 ngày theo quy chế thư viện.').toLowerCase().includes("đã xóa") || String('Số ngày gia hạn không hợp lệ. Vui lòng nhập từ 3 đến 5 ngày theo quy chế thư viện.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Số ngày gia hạn không hợp lệ. Vui lòng nhập từ 3 đến 5 ngày theo quy chế thư viện.' })
         return
     }
 
@@ -292,15 +292,15 @@ document.addEventListener('click', async (event) => {
         })
         const data = await res.json()
         if (data.success) {
-            alert(data.message)
+            folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message })
             location.reload()
         } else {
-            alert('Không thể gia hạn: ' + data.message)
+            folToast({ type: (String('Không thể gia hạn: ' + data.message).toLowerCase().includes("thành công") || String('Không thể gia hạn: ' + data.message).toLowerCase().includes("hoàn tất") || String('Không thể gia hạn: ' + data.message).toLowerCase().includes("đã lưu") || String('Không thể gia hạn: ' + data.message).toLowerCase().includes("đã thêm") || String('Không thể gia hạn: ' + data.message).toLowerCase().includes("đã xóa") || String('Không thể gia hạn: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Không thể gia hạn: ' + data.message })
             renewBtn.disabled = false
             renewBtn.textContent = 'Gia hạn'
         }
     } catch (err) {
-        alert('Lỗi kết nối khi gửi yêu cầu gia hạn.')
+        folToast({ type: (String('Lỗi kết nối khi gửi yêu cầu gia hạn.').toLowerCase().includes("thành công") || String('Lỗi kết nối khi gửi yêu cầu gia hạn.').toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi gửi yêu cầu gia hạn.').toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi gửi yêu cầu gia hạn.').toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi gửi yêu cầu gia hạn.').toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi gửi yêu cầu gia hạn.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi gửi yêu cầu gia hạn.' })
         renewBtn.disabled = false
         renewBtn.textContent = 'Gia hạn'
     }

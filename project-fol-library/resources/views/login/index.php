@@ -189,6 +189,12 @@ if (!empty($error)) {
 
             <!-- Form POST đăng nhập trực tiếp vào Backend -->
             <form id="login-form" method="POST" action="/login">
+                <?php
+                    $loginRedirect = trim((string)($_GET['redirect'] ?? ''));
+                    if ($loginRedirect !== '' && str_starts_with($loginRedirect, '/') && !str_starts_with($loginRedirect, '//')):
+                ?>
+                    <input type="hidden" name="redirect" value="<?= htmlspecialchars($loginRedirect, ENT_QUOTES, 'UTF-8') ?>">
+                <?php endif; ?>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Core\Session::getCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                 <!-- Email đăng nhập -->
                 <div class="auth-field">

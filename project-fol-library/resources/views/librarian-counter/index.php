@@ -170,9 +170,6 @@ $today = new DateTimeImmutable(
                     <h2 id="holds-title" style="margin:0;">Yêu cầu giữ sách chờ nhận</h2>
                     <span id="holds-badge" class="book-status-classic is-available" style="font-size:12px;">0 yêu cầu</span>
                 </div>
-                <p class="staff-note">
-                    Sinh viên đã đặt giữ trực tuyến. Khi sinh viên đến quầy, cán bộ kiểm tra thẻ và nhấn <strong>Lập phiếu nhận sách</strong>.
-                </p>
 
                 <div class="staff-table-wrap" tabindex="0" role="region" aria-label="Danh sách yêu cầu giữ sách">
                     <table class="staff-table">
@@ -196,15 +193,6 @@ $today = new DateTimeImmutable(
             <!-- Biểu mẫu tạo phiếu mượn trực tiếp -->
             <section class="staff-panel" aria-labelledby="borrow-title">
                 <h2 id="borrow-title">Tạo phiếu mượn trực tiếp tại quầy</h2>
-
-                <p class="staff-note counter-hint">
-                    <?php if (!empty($students)): ?>
-                        Gợi ý mã bạn đọc: <strong><?= htmlspecialchars(implode(', ', array_slice(array_keys($students), 0, 4)), ENT_QUOTES, 'UTF-8') ?></strong>.
-                    <?php else: ?>
-                        Nhập mã số sinh viên đã kích hoạt tài khoản.
-                    <?php endif; ?>
-                    Thời hạn mượn mặc định 30 ngày (tối đa 45 ngày). Tự động điều chỉnh tránh cuối tuần.
-                </p>
 
                 <form id="counter-form">
                     <div class="counter-fields">
@@ -265,6 +253,26 @@ $today = new DateTimeImmutable(
                                 <?php endforeach; ?>
                             </select>
                         </div>
+
+                        <?php
+                            $copiesByBook = [];
+                            try {
+                                $pdoCopies = \App\Core\Database::getConnection();
+                                $copyRows = $pdoCopies->query("SELECT id_dau_sach, id_cuon_sach FROM cuon_sach WHERE trang_thai = 'SanSang' ORDER BY id_cuon_sach ASC")->fetchAll(PDO::FETCH_ASSOC);
+                                foreach ($copyRows as $cr) {
+                                    $copiesByBook[(string)$cr['id_dau_sach']][] = (string)$cr['id_cuon_sach'];
+                                }
+                            } catch (\Throwable $e) {
+                                $copiesByBook = [];
+                            }
+                        ?>
+                        <div class="counter-field">
+                            <label for="counter-copy">Mã cuốn sách</label>
+                            <select id="counter-copy" required disabled>
+                                <option value="">Chọn mã cuốn</option>
+                            </select>
+                        </div>
+                        <script>window.COUNTER_AVAILABLE_COPIES = <?= json_encode($copiesByBook, JSON_UNESCAPED_UNICODE) ?>;</script>
 
                         <!-- Chọn hạn trả, chưa áp dụng chính sách số ngày mượn -->
                         <div class="counter-field">
@@ -327,10 +335,6 @@ $today = new DateTimeImmutable(
                     </table>
                 </div>
             </section>
-
-            <p class="staff-note">
-                Dữ liệu phiếu mượn thời gian thực được đồng bộ trực tiếp với CSDL và Dashboard Thư viện FoL.
-            </p>
         </div>
     </main>
 
@@ -365,10 +369,6 @@ $today = new DateTimeImmutable(
             <!-- Chi tiết phí phạt nếu có -->
             <p class="counter-fee" id="return-fee" role="status"></p>
 
-            <p class="staff-note">
-                Sách trả bình thường sẽ được khóa ưu tiên 30 phút cho người vừa trả mượn lại trước khi mở cho toàn bộ độc giả.
-            </p>
-
             <!-- Xác nhận hoặc hủy thao tác -->
             <div class="counter-actions">
                 <button class="counter-primary" type="submit">
@@ -387,7 +387,7 @@ $today = new DateTimeImmutable(
 
     <!-- Tương tác tạo phiếu mẫu -->
     <script>window.__INITIAL_COUNTER_LOANS__ = <?= json_encode($counterLoans, JSON_UNESCAPED_UNICODE) ?>;</script>
-    <script src="/assets/js/counter.js" defer></script>
+    <script src="/assets/js/counter.js?v=20261205b" defer></script>
 <?php require __DIR__ . '/../partials/footer.php'; ?>
 </body>
 </html>

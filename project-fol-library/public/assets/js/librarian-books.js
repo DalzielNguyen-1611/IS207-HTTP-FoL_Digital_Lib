@@ -137,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json()
 
       if (!data.success || !data.data) {
-        alert(data.message || 'Không thể tải thông tin sách.')
+        folToast({ type: (String(data.message || 'Không thể tải thông tin sách.').toLowerCase().includes("thành công") || String(data.message || 'Không thể tải thông tin sách.').toLowerCase().includes("hoàn tất") || String(data.message || 'Không thể tải thông tin sách.').toLowerCase().includes("đã lưu") || String(data.message || 'Không thể tải thông tin sách.').toLowerCase().includes("đã thêm") || String(data.message || 'Không thể tải thông tin sách.').toLowerCase().includes("đã xóa") || String(data.message || 'Không thể tải thông tin sách.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message || 'Không thể tải thông tin sách.' })
         return
       }
 
@@ -150,7 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
       bookDialog.showModal()
       titleInput.focus()
     } catch (err) {
-      alert('Lỗi kết nối khi tải dữ liệu sách: ' + err.message)
+      folToast({ type: (String('Lỗi kết nối khi tải dữ liệu sách: ' + err.message).toLowerCase().includes("thành công") || String('Lỗi kết nối khi tải dữ liệu sách: ' + err.message).toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi tải dữ liệu sách: ' + err.message).toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi tải dữ liệu sách: ' + err.message).toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi tải dữ liệu sách: ' + err.message).toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi tải dữ liệu sách: ' + err.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi tải dữ liệu sách: ' + err.message })
     }
   }
 
@@ -247,10 +247,10 @@ document.addEventListener('DOMContentLoaded', () => {
           window.location.reload()
         }
       } else {
-        alert(data.message || 'Không thể xóa đầu sách.')
+        folToast({ type: (String(data.message || 'Không thể xóa đầu sách.').toLowerCase().includes("thành công") || String(data.message || 'Không thể xóa đầu sách.').toLowerCase().includes("hoàn tất") || String(data.message || 'Không thể xóa đầu sách.').toLowerCase().includes("đã lưu") || String(data.message || 'Không thể xóa đầu sách.').toLowerCase().includes("đã thêm") || String(data.message || 'Không thể xóa đầu sách.').toLowerCase().includes("đã xóa") || String(data.message || 'Không thể xóa đầu sách.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message || 'Không thể xóa đầu sách.' })
       }
     } catch (err) {
-      alert('Lỗi kết nối khi xóa sách: ' + err.message)
+      folToast({ type: (String('Lỗi kết nối khi xóa sách: ' + err.message).toLowerCase().includes("thành công") || String('Lỗi kết nối khi xóa sách: ' + err.message).toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi xóa sách: ' + err.message).toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi xóa sách: ' + err.message).toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi xóa sách: ' + err.message).toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi xóa sách: ' + err.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi xóa sách: ' + err.message })
     }
   }
 

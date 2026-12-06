@@ -578,7 +578,7 @@ class LoanController
     private function requireRole(array $allowedRoles): void
     {
         $this->requireAuth();
-        $userRole = (int)Session::get('role_id', 0);
+        $userRole = (int)(Session::getRoleId() ?? 0);
         if (!in_array($userRole, $allowedRoles, true)) {
             $this->jsonResponse(['success' => false, 'message' => 'Bạn không có quyền thực hiện thao tác này.'], 403);
             exit;

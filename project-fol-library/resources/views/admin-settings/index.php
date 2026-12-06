@@ -141,79 +141,66 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
                         <div class="settings-field">
                             <label for="set-hold-workdays">Thời hạn giữ sách (ngày làm việc)</label>
                             <input id="set-hold-workdays" name="hold_duration_workdays" type="number" min="1" max="30" value="<?= htmlspecialchars((string)$val('hold_duration_workdays', 3), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Bỏ qua Thứ 7, CN và ngày nghỉ lễ.</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-max-holds">Số yêu cầu giữ tối đa cùng lúc</label>
                             <input id="set-max-holds" name="max_active_holds_per_user" type="number" min="1" max="10" value="<?= htmlspecialchars((string)$val('max_active_holds_per_user', 2), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Số cuốn sinh viên được giữ cùng lúc.</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-max-loans">Số cuốn mượn tối đa cùng lúc</label>
                             <input id="set-max-loans" name="max_concurrent_loans" type="number" min="1" max="20" value="<?= htmlspecialchars((string)$val('max_concurrent_loans', 3), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Mặc định: 3 cuốn cho sinh viên.</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-month-loans">Giới hạn mượn trong 1 tháng (30 ngày)</label>
                             <input id="set-month-loans" name="max_loans_per_month" type="number" min="0" max="50" value="<?= htmlspecialchars((string)$val('max_loans_per_month', 3), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Đặt 0 để tắt kiểm tra giới hạn tháng.</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-default-days">Thời hạn mượn mặc định (ngày)</label>
                             <input id="set-default-days" name="default_loan_days" type="number" min="1" max="90" value="<?= htmlspecialchars((string)$val('default_loan_days', 30), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Mặc định: 30 ngày lịch.</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-max-loan-days">Thời hạn mượn tối đa cán bộ chọn (ngày)</label>
                             <input id="set-max-loan-days" name="max_loan_days" type="number" min="1" max="180" value="<?= htmlspecialchars((string)$val('max_loan_days', 45), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Mặc định: tối đa 45 ngày.</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-min-renewal">Số ngày gia hạn tối thiểu</label>
                             <input id="set-min-renewal" name="min_renewal_days" type="number" min="1" max="15" value="<?= htmlspecialchars((string)$val('min_renewal_days', 3), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Mặc định: 3 ngày.</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-max-renewal">Số ngày gia hạn tối đa</label>
                             <input id="set-max-renewal" name="max_renewal_days" type="number" min="1" max="30" value="<?= htmlspecialchars((string)$val('max_renewal_days', 5), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Mặc định: 5 ngày.</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-renewal-times">Số lần được gia hạn tối đa</label>
                             <input id="set-renewal-times" name="max_renewal_times" type="number" min="1" max="5" value="<?= htmlspecialchars((string)$val('max_renewal_times', 1), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Mặc định: 1 lần duy nhất.</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-delay-mins">Thời gian chờ sau khi trả (phút)</label>
                             <input id="set-delay-mins" name="returned_book_notice_delay_minutes" type="number" min="0" max="1440" value="<?= htmlspecialchars((string)$val('returned_book_notice_delay_minutes', 30), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Ưu tiên độc quyền người vừa trả (30 phút).</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-fine-day">Tiền phạt quá hạn mỗi ngày (VNĐ)</label>
                             <input id="set-fine-day" name="overdue_fine_per_day" type="number" min="0" max="100000" step="500" value="<?= htmlspecialchars((string)$val('overdue_fine_per_day', 1000), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Mặc định: 1.000 VNĐ / ngày.</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-room-shifts-day">Số ca phòng đọc tối đa trong 1 ngày (n)</label>
                             <input id="set-room-shifts-day" name="max_room_shifts_per_day" type="number" min="1" max="4" value="<?= htmlspecialchars((string)$val('max_room_shifts_per_day', 1), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Số ca tối đa bạn đọc được phép đặt trong cùng 1 ngày (1 - 4 ca).</small>
                         </div>
 
                         <div class="settings-field">
                             <label for="set-room-shifts-week">Số ca phòng đọc tối đa trong 1 tuần (m)</label>
                             <input id="set-room-shifts-week" name="max_room_shifts_per_week" type="number" min="1" max="20" value="<?= htmlspecialchars((string)$val('max_room_shifts_per_week', 5), ENT_QUOTES, 'UTF-8') ?>" required>
-                            <small style="color:#64748b;font-size:12px;">Số ca tối đa bạn đọc được phép đặt trong 1 tuần từ Thứ 2 đến Thứ 6 (1 - 20 ca).</small>
                         </div>
                     </div>
 
@@ -382,15 +369,15 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
                 if (feedback) {
                     feedback.innerHTML = '<strong style="color:#166534;">✓ Đã lưu thành công các quy tắc nghiệp vụ vào CSDL.</strong>';
                 }
-                alert(data.message);
+                folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message });
             } else {
                 if (feedback) {
                     feedback.innerHTML = '<strong style="color:#dc2626;">Lỗi: ' + data.message + '</strong>';
                 }
-                alert('Lỗi: ' + data.message);
+                folToast({ type: (String('Lỗi: ' + data.message).toLowerCase().includes("thành công") || String('Lỗi: ' + data.message).toLowerCase().includes("hoàn tất") || String('Lỗi: ' + data.message).toLowerCase().includes("đã lưu") || String('Lỗi: ' + data.message).toLowerCase().includes("đã thêm") || String('Lỗi: ' + data.message).toLowerCase().includes("đã xóa") || String('Lỗi: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi: ' + data.message });
             }
         } catch (err) {
-            alert('Lỗi kết nối khi cập nhật cấu hình.');
+            folToast({ type: (String('Lỗi kết nối khi cập nhật cấu hình.').toLowerCase().includes("thành công") || String('Lỗi kết nối khi cập nhật cấu hình.').toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi cập nhật cấu hình.').toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi cập nhật cấu hình.').toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi cập nhật cấu hình.').toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi cập nhật cấu hình.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi cập nhật cấu hình.' });
         }
     });
 
@@ -409,13 +396,13 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
             });
             const data = await res.json();
             if (data.success) {
-                alert(data.message);
+                folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message });
                 location.reload();
             } else {
-                alert('Lỗi: ' + data.message);
+                folToast({ type: (String('Lỗi: ' + data.message).toLowerCase().includes("thành công") || String('Lỗi: ' + data.message).toLowerCase().includes("hoàn tất") || String('Lỗi: ' + data.message).toLowerCase().includes("đã lưu") || String('Lỗi: ' + data.message).toLowerCase().includes("đã thêm") || String('Lỗi: ' + data.message).toLowerCase().includes("đã xóa") || String('Lỗi: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi: ' + data.message });
             }
         } catch (err) {
-            alert('Lỗi kết nối khi thêm ngày nghỉ lễ.');
+            folToast({ type: (String('Lỗi kết nối khi thêm ngày nghỉ lễ.').toLowerCase().includes("thành công") || String('Lỗi kết nối khi thêm ngày nghỉ lễ.').toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi thêm ngày nghỉ lễ.').toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi thêm ngày nghỉ lễ.').toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi thêm ngày nghỉ lễ.').toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi thêm ngày nghỉ lễ.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi thêm ngày nghỉ lễ.' });
         }
     });
 
@@ -436,13 +423,13 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
             });
             const data = await res.json();
             if (data.success) {
-                alert(data.message);
+                folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message });
                 location.reload();
             } else {
-                alert('Lỗi: ' + data.message);
+                folToast({ type: (String('Lỗi: ' + data.message).toLowerCase().includes("thành công") || String('Lỗi: ' + data.message).toLowerCase().includes("hoàn tất") || String('Lỗi: ' + data.message).toLowerCase().includes("đã lưu") || String('Lỗi: ' + data.message).toLowerCase().includes("đã thêm") || String('Lỗi: ' + data.message).toLowerCase().includes("đã xóa") || String('Lỗi: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi: ' + data.message });
             }
         } catch (err) {
-            alert('Lỗi kết nối khi xóa ngày nghỉ lễ.');
+            folToast({ type: (String('Lỗi kết nối khi xóa ngày nghỉ lễ.').toLowerCase().includes("thành công") || String('Lỗi kết nối khi xóa ngày nghỉ lễ.').toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi xóa ngày nghỉ lễ.').toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi xóa ngày nghỉ lễ.').toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi xóa ngày nghỉ lễ.').toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi xóa ngày nghỉ lễ.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi xóa ngày nghỉ lễ.' });
         }
     });
     </script>

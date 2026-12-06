@@ -289,12 +289,6 @@ $attendanceOptions = [
                 </div>
 
                 <!-- Phạm vi bản thử -->
-                <p class="staff-note">
-                    Dữ liệu minh họa có 3 lịch hôm nay và 1 lịch hôm qua,
-                    kể cả ngày nghỉ để thử giao diện.
-                    Chưa liên kết lịch sinh viên hoặc áp dụng chế tài.
-                    Tải lại trang sẽ khôi phục trạng thái mẫu.
-                </p>
             </section>
         </div>
     </main>

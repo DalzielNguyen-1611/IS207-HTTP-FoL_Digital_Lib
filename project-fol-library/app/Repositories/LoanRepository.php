@@ -398,7 +398,23 @@ class LoanRepository
             $copy = $copyStmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$copy) {
-                throw new DomainException("Không tìm thấy cuốn sách có mã {$copyId}.");
+                $fallbackStmt = $this->db->prepare(
+                    "SELECT `id_cuon_sach`, `id_dau_sach`, `trang_thai`, `ngay_tra_gan_nhat`, `nguoi_tra_gan_nhat_id`
+                     FROM `cuon_sach`
+                     WHERE `id_dau_sach` = :book_id AND `trang_thai` = 'SanSang'
+                     ORDER BY `id_cuon_sach` ASC
+                     LIMIT 1
+                     FOR UPDATE"
+                );
+                $fallbackStmt->execute([':book_id' => $copyId]);
+                $copy = $fallbackStmt->fetch(PDO::FETCH_ASSOC);
+                if ($copy) {
+                    $copyId = (string)$copy['id_cuon_sach'];
+                }
+            }
+
+            if (!$copy) {
+                throw new DomainException("Không tìm thấy cuốn sách sẵn sàng có mã {$copyId}.");
             }
 
             // Kiểm tra trạng thái cuốn sách

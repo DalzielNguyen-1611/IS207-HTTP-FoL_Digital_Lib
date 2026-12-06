@@ -182,9 +182,9 @@ borrowButton?.addEventListener('click', async () => {
 
       folToast({
         type: 'success',
-        title: 'Đăng ký giữ sách thành công!',
+        title: 'Giữ sách thành công!',
         message: formattedMessage,
-        note: 'Vui lòng đến Quầy thư viện xuất trình thẻ sinh viên để nhận sách.',
+        note: 'Vui lòng xuất trình thẻ sinh viên tại quầy thư viện để nhận sách.',
         action: {
           text: 'Xem trong Hồ sơ bạn đọc',
           href: '/profile#holds',

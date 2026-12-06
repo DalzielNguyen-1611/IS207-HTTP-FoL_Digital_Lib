@@ -23,6 +23,28 @@ document.addEventListener('DOMContentLoaded', () => {
   const returnReason = document.querySelector('#return-reason')
   const returnFee = document.querySelector('#return-fee')
   const cancelReturn = document.querySelector('#cancel-return')
+  const copyInput = document.querySelector('#counter-copy')
+  const bookSelect = document.querySelector('#counter-book')
+  if (bookSelect && copyInput) {
+    const syncCopyOptions = () => {
+      const bookId = bookSelect.value
+      const copies = (window.COUNTER_AVAILABLE_COPIES && window.COUNTER_AVAILABLE_COPIES[bookId]) || []
+      copyInput.replaceChildren()
+      const defaultOpt = document.createElement('option')
+      defaultOpt.value = ''
+      defaultOpt.textContent = copies.length > 0 ? 'Chọn mã cuốn' : (bookId ? 'Không có cuốn sẵn sàng' : 'Chọn mã cuốn')
+      copyInput.append(defaultOpt)
+      copies.forEach((copyId) => {
+        const opt = document.createElement('option')
+        opt.value = copyId
+        opt.textContent = copyId
+        copyInput.append(opt)
+      })
+      copyInput.disabled = copies.length === 0
+    }
+    bookSelect.addEventListener('change', syncCopyOptions)
+    syncCopyOptions()
+  }
 
   let currentLoans = []
   let currentHolds = []
@@ -37,9 +59,14 @@ document.addEventListener('DOMContentLoaded', () => {
         currentHolds = data.holds || []
         renderHoldsTable()
         renderLoansTable()
+      } else if (holdsBody) {
+        holdsBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#dc2626;padding:18px;">${data.message || 'Không thể tải danh sách giữ sách.'}</td></tr>`
       }
     } catch (err) {
       console.error('Lỗi nạp dữ liệu quầy:', err)
+      if (holdsBody) {
+        holdsBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#dc2626;padding:18px;">Lỗi kết nối máy chủ khi tải danh sách giữ sách.</td></tr>'
+      }
     }
   }
 
@@ -136,15 +163,15 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       const data = await res.json()
       if (data.success) {
-        alert(data.message)
+        folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message })
         await loadCounterData()
       } else {
-        alert('Lỗi: ' + data.message)
+        folToast({ type: (String('Lỗi: ' + data.message).toLowerCase().includes("thành công") || String('Lỗi: ' + data.message).toLowerCase().includes("hoàn tất") || String('Lỗi: ' + data.message).toLowerCase().includes("đã lưu") || String('Lỗi: ' + data.message).toLowerCase().includes("đã thêm") || String('Lỗi: ' + data.message).toLowerCase().includes("đã xóa") || String('Lỗi: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi: ' + data.message })
         btn.disabled = false
         btn.textContent = 'Lập phiếu nhận sách'
       }
     } catch (err) {
-      alert('Lỗi kết nối khi lập phiếu mượn từ giữ sách.')
+      folToast({ type: (String('Lỗi kết nối khi lập phiếu mượn từ giữ sách.').toLowerCase().includes("thành công") || String('Lỗi kết nối khi lập phiếu mượn từ giữ sách.').toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi lập phiếu mượn từ giữ sách.').toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi lập phiếu mượn từ giữ sách.').toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi lập phiếu mượn từ giữ sách.').toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi lập phiếu mượn từ giữ sách.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi lập phiếu mượn từ giữ sách.' })
       btn.disabled = false
       btn.textContent = 'Lập phiếu nhận sách'
     }
@@ -158,7 +185,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const dueDate = dueInput?.value?.trim()
 
     if (!studentCode || !bookId) {
-      alert('Vui lòng nhập mã sinh viên và chọn sách cần mượn.')
+      folToast({ type: (String('Vui lòng nhập mã sinh viên và chọn sách cần mượn.').toLowerCase().includes("thành công") || String('Vui lòng nhập mã sinh viên và chọn sách cần mượn.').toLowerCase().includes("hoàn tất") || String('Vui lòng nhập mã sinh viên và chọn sách cần mượn.').toLowerCase().includes("đã lưu") || String('Vui lòng nhập mã sinh viên và chọn sách cần mượn.').toLowerCase().includes("đã thêm") || String('Vui lòng nhập mã sinh viên và chọn sách cần mượn.').toLowerCase().includes("đã xóa") || String('Vui lòng nhập mã sinh viên và chọn sách cần mượn.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Vui lòng nhập mã sinh viên và chọn sách cần mượn.' })
       return
     }
 
@@ -174,20 +201,20 @@ document.addEventListener('DOMContentLoaded', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           student_code: studentCode,
-          copy_id: bookId,
+          copy_id: (copyInput && copyInput.value) ? copyInput.value : bookId,
           manual_due_date: dueDate || null,
         }),
       })
       const data = await res.json()
       if (data.success) {
-        alert(data.message)
+        folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message })
         counterForm.reset()
         await loadCounterData()
       } else {
-        alert('Lỗi: ' + data.message)
+        folToast({ type: (String('Lỗi: ' + data.message).toLowerCase().includes("thành công") || String('Lỗi: ' + data.message).toLowerCase().includes("hoàn tất") || String('Lỗi: ' + data.message).toLowerCase().includes("đã lưu") || String('Lỗi: ' + data.message).toLowerCase().includes("đã thêm") || String('Lỗi: ' + data.message).toLowerCase().includes("đã xóa") || String('Lỗi: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi: ' + data.message })
       }
     } catch (err) {
-      alert('Lỗi kết nối khi lập phiếu mượn trực tiếp.')
+      folToast({ type: (String('Lỗi kết nối khi lập phiếu mượn trực tiếp.').toLowerCase().includes("thành công") || String('Lỗi kết nối khi lập phiếu mượn trực tiếp.').toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi lập phiếu mượn trực tiếp.').toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi lập phiếu mượn trực tiếp.').toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi lập phiếu mượn trực tiếp.').toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi lập phiếu mượn trực tiếp.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi lập phiếu mượn trực tiếp.' })
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false
@@ -265,14 +292,14 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       const data = await res.json()
       if (data.success) {
-        alert(data.message)
+        folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message })
         returnDialog?.close()
         await loadCounterData()
       } else {
-        alert('Lỗi: ' + data.message)
+        folToast({ type: (String('Lỗi: ' + data.message).toLowerCase().includes("thành công") || String('Lỗi: ' + data.message).toLowerCase().includes("hoàn tất") || String('Lỗi: ' + data.message).toLowerCase().includes("đã lưu") || String('Lỗi: ' + data.message).toLowerCase().includes("đã thêm") || String('Lỗi: ' + data.message).toLowerCase().includes("đã xóa") || String('Lỗi: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi: ' + data.message })
       }
     } catch (err) {
-      alert('Lỗi kết nối khi xử lý trả sách.')
+      folToast({ type: (String('Lỗi kết nối khi xử lý trả sách.').toLowerCase().includes("thành công") || String('Lỗi kết nối khi xử lý trả sách.').toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi xử lý trả sách.').toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi xử lý trả sách.').toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi xử lý trả sách.').toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi xử lý trả sách.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi xử lý trả sách.' })
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false
@@ -292,7 +319,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const reason = prompt(`Nhập lý do thu hồi cuốn '${title}' để phục vụ ưu tiên cho Giảng viên (lý do này sẽ được gửi email tới sinh viên):`)
     if (reason === null) return
     if (!reason.trim()) {
-      alert('Bắt buộc phải nhập lý do khi thu hồi tài liệu.')
+      folToast({ type: (String('Bắt buộc phải nhập lý do khi thu hồi tài liệu.').toLowerCase().includes("thành công") || String('Bắt buộc phải nhập lý do khi thu hồi tài liệu.').toLowerCase().includes("hoàn tất") || String('Bắt buộc phải nhập lý do khi thu hồi tài liệu.').toLowerCase().includes("đã lưu") || String('Bắt buộc phải nhập lý do khi thu hồi tài liệu.').toLowerCase().includes("đã thêm") || String('Bắt buộc phải nhập lý do khi thu hồi tài liệu.').toLowerCase().includes("đã xóa") || String('Bắt buộc phải nhập lý do khi thu hồi tài liệu.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Bắt buộc phải nhập lý do khi thu hồi tài liệu.' })
       return
     }
 
@@ -305,14 +332,14 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       const data = await res.json()
       if (data.success) {
-        alert(data.message)
+        folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message })
         await loadCounterData()
       } else {
-        alert('Lỗi: ' + data.message)
+        folToast({ type: (String('Lỗi: ' + data.message).toLowerCase().includes("thành công") || String('Lỗi: ' + data.message).toLowerCase().includes("hoàn tất") || String('Lỗi: ' + data.message).toLowerCase().includes("đã lưu") || String('Lỗi: ' + data.message).toLowerCase().includes("đã thêm") || String('Lỗi: ' + data.message).toLowerCase().includes("đã xóa") || String('Lỗi: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi: ' + data.message })
         btn.disabled = false
       }
     } catch (err) {
-      alert('Lỗi kết nối khi thu hồi sách.')
+      folToast({ type: (String('Lỗi kết nối khi thu hồi sách.').toLowerCase().includes("thành công") || String('Lỗi kết nối khi thu hồi sách.').toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi thu hồi sách.').toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi thu hồi sách.').toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi thu hồi sách.').toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi thu hồi sách.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi thu hồi sách.' })
       btn.disabled = false
     }
   })
@@ -333,15 +360,15 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       const data = await res.json()
       if (data.success) {
-        alert(data.message)
+        folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message })
         if (studentInput) {
           studentInput.value = data.data.name
         }
       } else {
-        alert('Lỗi: ' + data.message)
+        folToast({ type: (String('Lỗi: ' + data.message).toLowerCase().includes("thành công") || String('Lỗi: ' + data.message).toLowerCase().includes("hoàn tất") || String('Lỗi: ' + data.message).toLowerCase().includes("đã lưu") || String('Lỗi: ' + data.message).toLowerCase().includes("đã thêm") || String('Lỗi: ' + data.message).toLowerCase().includes("đã xóa") || String('Lỗi: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi: ' + data.message })
       }
     } catch (err) {
-      alert('Lỗi kết nối khi tạo hồ sơ giảng viên.')
+      folToast({ type: (String('Lỗi kết nối khi tạo hồ sơ giảng viên.').toLowerCase().includes("thành công") || String('Lỗi kết nối khi tạo hồ sơ giảng viên.').toLowerCase().includes("hoàn tất") || String('Lỗi kết nối khi tạo hồ sơ giảng viên.').toLowerCase().includes("đã lưu") || String('Lỗi kết nối khi tạo hồ sơ giảng viên.').toLowerCase().includes("đã thêm") || String('Lỗi kết nối khi tạo hồ sơ giảng viên.').toLowerCase().includes("đã xóa") || String('Lỗi kết nối khi tạo hồ sơ giảng viên.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi kết nối khi tạo hồ sơ giảng viên.' })
     }
   })
 

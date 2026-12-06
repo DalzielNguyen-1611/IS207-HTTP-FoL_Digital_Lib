@@ -195,12 +195,29 @@ $feedbackTypes = [
         <div class="feedback-layout">
             <!-- Cột trái: Form gửi ý kiến -->
             <div style="background: white; border: 1px solid #e2e8f0; border-radius: 18px; padding: 32px; box-shadow: 0 4px 12px rgba(36, 68, 92, 0.04);">
-                <div id="feedback-alert" class="toast-success">
-                    <strong>Cảm ơn bạn đã gửi ý kiến đóng góp!</strong><br>
-                    Thông tin của bạn đã được chuyển tới Ban Quản lý Thư viện Khoa Văn học. Chúng tôi sẽ phản hồi qua email trong vòng 24 - 48 giờ làm việc.
-                </div>
+                <?php if (!$isAuthenticated): ?>
+                    <div style="padding: 16px 0; text-align: center;">
+                        <h2 style="font-size: 18px; color: #24445c; margin: 0 0 10px 0;">Yêu cầu đăng nhập</h2>
+                        <p style="font-size: 14px; color: #486581; line-height: 1.7; margin: 0 0 22px 0;">
+                            Vui lòng đăng nhập bằng tài khoản thư viện của bạn để gửi góp ý hoặc đề xuất bổ sung sách mới.
+                        </p>
+                        <a href="/login?redirect=%2Ffeedback" class="submit-btn page-support-action" style="display: inline-block; text-decoration: none;">Đăng nhập</a>
+                    </div>
+                <?php else: ?>
+                    <?php
+                        $authUser = \App\Core\Session::getAuthUser() ?? [];
+                        $userName = (string)($authUser['ho_ten'] ?? $authUser['name'] ?? '');
+                        $userEmail = (string)($authUser['email'] ?? '');
+                        $csrfToken = \App\Core\Session::getCsrfToken();
+                    ?>
+                    <div id="feedback-alert" class="toast-success">
+                        <strong>Cảm ơn bạn đã gửi ý kiến đóng góp!</strong><br>
+                        Thông tin của bạn đã được chuyển tới Ban Quản lý Thư viện Khoa Văn học. Chúng tôi sẽ phản hồi qua email trong vòng 24 - 48 giờ làm việc.
+                    </div>
+                    <div id="feedback-error" class="toast-success" style="display: none; background: #fef2f2; border-color: #fecaca; color: #991b1b;"></div>
 
-                <form id="feedback-form" onsubmit="handleFeedbackSubmit(event)">
+                    <form id="feedback-form" onsubmit="handleFeedbackSubmit(event)">
+                        <input type="hidden" id="fb-csrf" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <div class="form-group">
                         <label id="fb-type-label" class="form-label">Chủ đề đóng góp <span style="color:#dc2626;">*</span></label>
                         <div class="feedback-topic-dropdown" id="feedback-topic-dropdown">
@@ -224,11 +241,11 @@ $feedbackTypes = [
                     <div class="feedback-form-row">
                         <div class="form-group">
                             <label for="fb-name" class="form-label">Họ và tên <span style="color:#dc2626;">*</span></label>
-                            <input type="text" id="fb-name" class="form-input" placeholder="Nguyễn Văn A" required>
+                            <input type="text" id="fb-name" class="form-input" value="<?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>" readonly required>
                         </div>
                         <div class="form-group">
                             <label for="fb-email" class="form-label">Email liên hệ <span style="color:#dc2626;">*</span></label>
-                            <input type="email" id="fb-email" class="form-input" placeholder="sv@ussh.edu.vn" required>
+                            <input type="email" id="fb-email" class="form-input" value="<?= htmlspecialchars($userEmail, ENT_QUOTES, 'UTF-8') ?>" readonly required>
                         </div>
                     </div>
 
@@ -246,6 +263,7 @@ $feedbackTypes = [
                         <button type="submit" class="submit-btn page-support-action">Gửi ý kiến đóng góp</button>
                     </div>
                 </form>
+                <?php endif; ?>
             </div>
 
             <!-- Cột phải: Thông tin tiếp nhận & Quy trình phản hồi -->
@@ -314,12 +332,54 @@ $feedbackTypes = [
         function handleFeedbackSubmit(e) {
             e.preventDefault();
             var alertBox = document.getElementById('feedback-alert');
+            var errorBox = document.getElementById('feedback-error');
             var form = document.getElementById('feedback-form');
-            if (alertBox) {
-                alertBox.style.display = 'block';
-                form.reset();
-                window.scrollTo({ top: form.offsetTop - 80, behavior: 'smooth' });
-            }
+            var submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+            if (!form) return;
+
+            if (alertBox) alertBox.style.display = 'none';
+            if (errorBox) errorBox.style.display = 'none';
+            if (submitBtn) submitBtn.disabled = true;
+
+            fetch('/api/feedback/submit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    csrf_token: document.getElementById('fb-csrf') ? document.getElementById('fb-csrf').value : '',
+                    type: document.getElementById('fb-type').value,
+                    title: document.getElementById('fb-title').value,
+                    content: document.getElementById('fb-content').value
+                })
+            })
+            .then(function (res) {
+                return res.json().then(function (data) {
+                    return { status: res.status, data: data };
+                });
+            })
+            .then(function (result) {
+                if (result.status >= 200 && result.status < 300 && result.data.success) {
+                    if (alertBox) {
+                        alertBox.style.display = 'block';
+                        window.scrollTo({ top: form.offsetTop - 80, behavior: 'smooth' });
+                    }
+                    document.getElementById('fb-title').value = '';
+                    document.getElementById('fb-content').value = '';
+                } else {
+                    if (errorBox) {
+                        errorBox.textContent = (result.data && result.data.message) ? result.data.message : 'Không thể gửi góp ý.';
+                        errorBox.style.display = 'block';
+                    }
+                }
+            })
+            .catch(function () {
+                if (errorBox) {
+                    errorBox.textContent = 'Lỗi kết nối máy chủ. Vui lòng thử lại.';
+                    errorBox.style.display = 'block';
+                }
+            })
+            .finally(function () {
+                if (submitBtn) submitBtn.disabled = false;
+            });
         }
     </script>
 <?php require __DIR__ . '/../partials/footer.php'; ?>

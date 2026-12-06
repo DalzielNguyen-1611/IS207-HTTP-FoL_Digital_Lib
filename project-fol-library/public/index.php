@@ -235,6 +235,11 @@ if ($path === '/api/reading-room/bookings' && $_SERVER['REQUEST_METHOD'] === 'GE
     exit;
 }
 
+if ($path === '/api/feedback/submit' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    (new \App\Controllers\FeedbackController())->submit();
+    exit;
+}
+
 if ($path === '/api/reading-room/bookings/create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     (new \App\Controllers\RoomBookingController())->create();
     exit;
