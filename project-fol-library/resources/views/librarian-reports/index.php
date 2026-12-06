@@ -182,11 +182,6 @@ $periods = [
                         Xem báo cáo
                     </button>
                 </form>
-
-                <p class="staff-note">
-                    Tuần tính từ Thứ 2 đến Chủ nhật.
-                    Tháng, quý và năm được tính theo lịch.
-                </p>
             </section>
 
             <!-- Tổng số hoạt động trong kỳ đang hiển thị -->
@@ -294,10 +289,6 @@ $periods = [
                 <p class="staff-note" id="report-feedback" role="status"></p>
 
                 <!-- Phạm vi dữ liệu và xuất tệp -->
-                <p class="staff-note">
-                    Số liệu minh họa độc lập với Dashboard và phiếu tại quầy.
-                    CSV chỉ xuất các dòng thuộc kỳ đang hiển thị.
-                </p>
             </section>
         </div>
     </main>

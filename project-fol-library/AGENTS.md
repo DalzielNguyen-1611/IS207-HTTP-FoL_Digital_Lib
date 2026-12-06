@@ -1,255 +1,555 @@
-# Quy Định Và Nguyên Tắc Dành Cho Agent (AGENTS.md)
-# Project: FoL Digital Library (Faculty of Literature Management System - Khoa Văn học)
+# AGENTS.md — Repository-Wide AI Engineering & Minimum Code Standard
 
-Tài liệu này định nghĩa hệ thống nguyên tắc bắt buộc có số thứ tự (STT) dành cho AI Coding Agent và Testing Agent khi tham gia phát triển, chỉnh sửa và kiểm thử mã nguồn dự án.
+**Repository:** IS207 HTTP Project  
+**Projects covered:**
+- `project-fol-library/` — FoL Digital Library
+- `mini-project-techcare-platform/` — TechCare Platform
+- Repository-level scripts and documentation  
 
----
-
-# PHẦN I: NGUYÊN TẮC QUẢN TRỊ DỰ ÁN & QUY TRÌNH PHÁT TRIỂN
-
-## 📌 Rule 1: Cấu trúc thư mục trong README.md bên ngoài chỉ ghi đến cấp thư mục
-- Khi cập nhật hoặc chỉnh sửa tập tin `README.md` ở cấp ngoài cùng của repository (`IS207_HTTP_Project/README.md`), phần cây cấu trúc thư mục (Directory Tree) **chỉ được phép ghi đến cấp thư mục (directories/folders)**.
-- **Tuyệt đối không liệt kê các file riêng lẻ** (ví dụ: `composer.json`, `index.php`, `.env.example`, `.gitignore`, `schema.sql`, `*.php`,...).
-- Chi tiết danh sách tệp tin và mô tả cụ thể của từng file sẽ được ghi đầy đủ và chi tiết tại tập tin `project-fol-library/README.md`.
-
-## 📌 Rule 2: Quy trình làm việc với Git, Phân nhánh, Commit Message & Quyền Merge
-1. **Kiểm tra nhánh trước khi viết code:**
-   - Trước khi thực hiện bất kỳ thay đổi nào, bắt buộc phải kiểm tra nhánh hiện tại (`git branch --show-current` hoặc `git status`).
-   - **Tuyệt đối KHÔNG code hoặc commit trực tiếp trên nhánh `main`**.
-2. **Quy tắc tạo nhánh (Branching Convention):**
-   - Nếu đang ở nhánh `main`, bắt buộc phải tạo nhánh mới trước khi thực hiện công việc:
-     ```bash
-     git checkout -b <loại-nhánh>/<tên-ngắn-gọn>
-     ```
-   - Định dạng tiền tố nhánh:
-     - `feature/<tên-tính-năng>`: Thêm tính năng mới (ví dụ: `feature/borrow-book`, `feature/book-filter`).
-     - `fix/<tên-lỗi>`: Sửa lỗi (ví dụ: `fix/login-session`, `fix/sql-injection-risk`).
-     - `refactor/<tên-module>`: Cải tiến cấu trúc code (ví dụ: `refactor/loan-service`).
-     - `test/<tên-module>`: Bổ sung bộ kiểm thử (ví dụ: `test/auth-validator`).
-     - `docs/<tên-tài-liệu>`: Cập nhật tài liệu kỹ thuật (ví dụ: `docs/api-guide`).
-3. **Quy định Commit Message (Conventional Commits):**
-   - Mọi commit khi push lên Git bắt buộc phải tuân thủ đúng định dạng:
-     ```text
-     <type>(<scope>): <mô tả ngắn gọn hành động thực hiện>
-     ```
-   - Các `type` được phép:
-     - `feat`: Thêm tính năng mới (ví dụ: `feat(books): thêm bộ lọc tìm kiếm theo chuyên ngành văn học`).
-     - `fix`: Sửa lỗi hệ thống (ví dụ: `fix(auth): sửa lỗi không lưu phiên đăng nhập của sinh viên`).
-     - `refactor`: Tái cấu trúc mã nguồn, không đổi logic (ví dụ: `refactor(loan): tối ưu hàm tính tiền phạt`).
-     - `docs`: Cập nhật tài liệu, hướng dẫn (ví dụ: `docs(agents): cập nhật quy định phân nhánh git`).
-     - `style`: Định dạng code theo chuẩn PSR-12, không ảnh hưởng logic.
-     - `test`: Thêm hoặc cập nhật unit/integration test (ví dụ: `test(auth): bổ sung test case cho AuthValidator`).
-     - `chore`: Tác vụ bảo trì, cấu hình, gitignore (ví dụ: `chore(env): cập nhật file cấu hình mẫu`).
-   - *Cấm tuyệt đối các commit message mơ hồ như: "update", "fix", "done", "edit code".*
-4. **Quy định Merge & Phân quyền xét duyệt:**
-   - Sau khi hoàn thành và vượt qua kiểm thử trên nhánh riêng, đẩy nhánh lên kho lưu trữ:
-     ```bash
-     git push origin <tên-nhánh>
-     ```
-   - **Chỉ được phép tạo Pull Request (PR) / Yêu cầu Merge** mô tả rõ nội dung thay đổi và kết quả test.
-   - **TUYỆT ĐỐI KHÔNG TỰ Ý MERGE VÀO NHÁNH `main`**.
-   - **CHỈ TRƯỞNG NHÓM (Leader: Nguyễn Đoàn Đức Hiếu — @DalzielNguyen-1611) MỚI CÓ QUYỀN DUYỆT VÀ THỰC HIỆN MERGE VÀO NHÁNH `main`**.
-
-## 📌 Rule 3: Các công nghệ chính & Giới hạn nền tảng
-- **Backend**: **PHP** (100% PHP thuần hướng đối tượng OOP, phiên bản PHP 8.x).
-- **Database**: **MySQL / MariaDB** hoặc hệ quản trị cơ sở dữ liệu đã được nhóm/giảng viên phê duyệt.
-- **Frontend**: **HTML, CSS, JavaScript**.
-- **CSS Framework**: Sử dụng **Bootstrap**, **Tailwind CSS** hoặc công nghệ đã được nhóm lựa chọn.
-- **Kiến trúc**: **MVC**, có thể kết hợp **Service Layer** và **Repository/DAO** theo thiết kế đã duyệt.
-- **Giới hạn nền tảng & cấm kỵ**:
-  - Tuyệt đối không sử dụng Node.js, Python, Java, .NET hoặc bất kỳ nền tảng nào khác để thay thế backend PHP.
-  - Node.js chỉ được sử dụng cho frontend toolchain nếu dự án được cấu hình và phê duyệt như vậy.
-  - Không tự ý thêm framework, thư viện hoặc dependency mới khi chưa cần thiết; nếu cần, phải giải thích lý do và xin phê duyệt trước khi cài đặt.
-
-## 📌 Rule 4: Chuẩn mã nguồn & Autoloading PSR-4
-- Tuân thủ nghiêm ngặt chuẩn **PSR-4** với namespace gốc: `App\` ánh xạ đến thư mục `app/`, `Tests\` ánh xạ đến thư mục `tests/`.
-- Mã nguồn viết bằng **PHP 8.x OOP**, khai báo kiểu dữ liệu rõ ràng (Type Hinting, Return Types).
-- Duy trì tính độc lập: Luôn đảm bảo hệ thống có thể chạy được thông qua cả Composer Autoload lẫn `App\Core\Autoloader` độc lập.
-
-## 📌 Rule 5: An toàn bảo mật & Quản lý biến môi trường
-- Tuyệt đối không commit file `.env` hoặc các thông tin bảo mật (mật khẩu CSDL, secret key, token) lên Git.
-- Mọi biến cấu hình mới cần được khai báo mẫu trong `.env.example` và thiết lập giá trị mặc định an toàn trong thư mục `config/`.
-- Mọi dữ liệu xuất ra màn hình HTML phải được xử lý qua `htmlspecialchars()` để ngăn chặn lỗ hổng XSS.
-- Thư mục `storage/` phải luôn được bảo vệ, cấm truy cập trực tiếp từ phía Web Client.
+**Purpose:** This is the single authoritative instruction file for AI coding agents, refactoring agents, and testing agents working in this repository.
 
 ---
 
-# PHẦN II: QUY ĐỊNH PHÁT TRIỂN GIAO DIỆN & THÊM MỚI TRANG UI (UI CODING RULES)
+## 0. Instruction Priority and Operating Mode
 
-## 📌 Rule 6: Quy chuẩn thêm mới một trang giao diện (UI Page Implementation Standard)
+### 0.1 Priority order
+When instructions conflict, follow this order:
+1. The user's explicit task-specific instructions.
+2. Security, data-integrity, and safety requirements.
+3. This `AGENTS.md`.
+4. The target project's existing architecture, conventions, and documentation.
+5. General engineering preferences.
 
-Khi nhận nhiệm vụ xây dựng hoặc bổ sung một trang giao diện mới (chỉ tính UI/Frontend mock), Agent bắt buộc phải tuân thủ nghiêm ngặt 6 quy chuẩn sau:
+Do not silently resolve a material conflict. Explain it and ask for clarification when it changes behavior, architecture, data, security, or public API contracts.
 
-### 1. Phạm vi công việc: Chỉ xử lý tầng giao diện (UI-Only Scope)
-- **Giới hạn trách nhiệm**: Chỉ viết mã giao diện hiển thị (HTML/PHP template, CSS, JS tĩnh, mock data và điều hướng Front Controller).
-- **Tuyệt đối cấm**: Không tự ý viết mã nghiệp vụ Backend (không viết Service, Repository, Model, không tự tạo bảng CSDL hoặc chạy migration) trừ khi có task Backend riêng được giao.
-- **Tính độc lập của UI**: Màn hình phải tự vận hành và hiển thị đầy đủ trạng thái dữ liệu (đang tải, có dữ liệu, danh sách rỗng, phân trang) bằng Mock Data mà không phụ thuộc vào kết nối cơ sở dữ liệu thật.
+### 0.2 Default operating mode
+Unless the user explicitly authorizes implementation, treat audit, analysis, planning, and review tasks as read-only.
 
-### 2. Cấu trúc thư mục & Nguyên tắc Single Source of Truth
-- **Vị trí lưu trữ View**: Mọi file giao diện bắt buộc phải đặt trong thư mục:
-  ```text
-  project-fol-library/resources/views/<tên-module>/index.php
+For implementation tasks:
+- Work only within the requested scope.
+- Do not commit, push, open a PR, merge, deploy, migrate production data, or modify secrets unless explicitly authorized.
+- Never work directly on `main`.
+- Never claim an action or test was completed unless it was actually executed and verified.
+
+### 0.3 Repository discovery is mandatory
+Before changing code:
+1. Read this file.
+2. Read the target project's README and relevant project-specific documentation.
+3. Inspect the current Git branch and working tree.
+4. Identify the project's actual runtime, PHP version, dependencies, test commands, routing, and architecture from repository evidence.
+5. Inspect the relevant implementation and its callers before editing.
+
+Do not assume the two projects share the same architecture merely because they are in one repository.
+
+---
+
+# PART I — MINIMUM CODE ENGINEERING
+
+## 1. Core objective
+Implement each requirement with the smallest reasonable, maintainable change while preserving:
+- Functional correctness and all required behavior.
+- Security and privacy.
+- Data integrity and transaction correctness.
+- Existing architecture and project conventions.
+- Readability, testability, and maintainability.
+- Backward compatibility unless a breaking change is explicitly approved.
+
+The goal is not the lowest possible line count. The goal is the least unnecessary code, complexity, files, dependencies, and behavioral risk.
+Prefer the simplest implementation that fully satisfies the requirement and remains clear, secure, testable, and consistent with the project.
+
+Do not remove validation, authorization, error handling, logging, or tests just to reduce LOC.
+
+## 2. Mandatory engineering principles
+
+### 2.1 Reuse before creating
+Before creating a file, class, method, function, component, helper, service, repository, query, or utility:
+- Search for equivalent or related functionality across the relevant project.
+- Inspect callers and dependencies of the existing implementation.
+- Determine whether existing code can be reused or extended safely.
+- Reuse existing conventions and utilities where appropriate.
+- Avoid parallel implementations of the same business rule.
+
+Do not reuse code blindly if it has incompatible responsibilities, security behavior, data contracts, or side effects. If reuse is inappropriate, explain why.
+
+### 2.2 Minimum files
+- Prefer a focused change to an existing, correctly responsible file when that is clearer.
+- Create a new file when it establishes a meaningful responsibility, boundary, or reusable unit.
+- Do not split code merely to make files shorter.
+- Do not place unrelated responsibilities together merely to avoid creating a file.
+- Every new file must have a clear reason and identifiable responsibility.
+
+### 2.3 Minimum abstraction
+Do not add an interface, abstract class, factory, manager, handler, wrapper, service, repository, DTO, or additional layer automatically.
+
+Create an abstraction only when it provides a concrete benefit, such as:
+- Encapsulating meaningful business logic.
+- Removing substantial or recurring duplication.
+- Enforcing a real boundary or dependency direction.
+- Making complex behavior independently testable.
+- Isolating an external system or unstable implementation detail.
+- Supporting multiple real implementations the project needs.
+
+Avoid:
+- Classes that only forward a call without adding responsibility.
+- One-use wrappers that increase navigation without improving design.
+- Generic frameworks for one known use case.
+- Interfaces with one implementation and no meaningful boundary, unless required by an established convention or test seam.
+- Moving logic between layers solely to satisfy a rigid file sequence.
+
+### 2.4 Minimum dependencies
+- Prefer existing dependencies and native language capabilities.
+- Do not add a package for a small function that can be implemented safely with existing tools.
+- Do not introduce a new framework, runtime, build system, or service without explicit approval.
+- Before proposing a dependency, state its purpose, alternatives, operational impact, license, security/update implications, and why existing tools are insufficient.
+- Do not run dependency installation or update commands without authorization.
+
+### 2.5 No overengineering
+Implement only what the requirement needs. Do not add speculative features, unrequested configuration switches, unnecessary generic abstractions, duplicate fallback mechanisms, or broad refactors during a narrowly scoped task.
+
+### 2.6 Minimum diff
+- Change only files required by the task and directly affected dependencies.
+- Avoid unrelated formatting, renaming, file movement, or style changes.
+- Preserve public interfaces, route names, response shapes, database schema, and behavior unless change is authorized.
+- Keep a focused diff that is easy to review and revert.
+- Do not mix feature work with unrelated cleanup.
+
+### 2.7 Dead code and duplication
+- Do not introduce unused imports, variables, parameters, methods, classes, assets, comments, or unreachable branches.
+- Remove code only when its lack of use and impact have been established.
+- Before deleting a seemingly unused item, inspect references, dynamic loading, routes, templates, reflection, configuration, scripts, tests, direct URLs, and external contracts where relevant.
+- Consolidate duplicate logic only when semantics are genuinely equivalent.
+- Do not deduplicate code that only looks similar but has different business rules, authorization, error behavior, or lifecycle.
+
+### 2.8 Readability over code golf
+Do not compress code into dense one-liners merely to reduce LOC. Prefer clear names, explicit control flow for non-trivial logic, cohesive functions, consistent formatting, and comments that explain intent rather than restate code.
+
+A modest increase in LOC is acceptable when it materially improves safety, clarity, or testability.
+
+## 3. Mandatory pre-implementation workflow
+Complete these steps before editing:
+1. **Understand the requirement**: record requested behavior, scope boundaries, inputs/outputs, side effects, edge cases, and acceptance criteria. Ask one focused question if ambiguity materially affects implementation.
+2. **Inspect current state**: run `git status --short` and `git branch --show-current`; preserve unrelated changes; inspect relevant files, callers, execution paths, and tests.
+3. **Search for reuse**: find existing methods, utilities, routes, screens, components, validators, SQL queries, shared styles/scripts, and error handling.
+4. **Design the minimum maintainable solution**: identify files to modify/create/delete, code to reuse, new abstractions/dependencies, contract impact, and risks.
+5. **Compare alternatives**: for non-trivial work, compare at least two viable approaches and choose the one with the lowest overall complexity and risk—not necessarily the fewest lines.
+6. **State the plan**: for multi-file work, provide a file-by-file plan and obtain approval when the task or user instructions require it.
+7. **Implement narrowly**: make the smallest coherent change and do not expand scope while coding.
+
+## 4. Mandatory post-implementation workflow
+1. Review the complete diff.
+2. Check syntax and formatting using project-supported tools.
+3. Run relevant tests.
+4. Run broader regression tests when there is cross-module impact.
+5. Check duplication and unused code introduced by the change.
+6. Review new files, abstractions, dependencies, and configuration.
+7. Verify affected routes, response contracts, database behavior, permissions, and UI states.
+8. Confirm unrelated user changes remain untouched.
+9. Report what was and was not verified.
+
+Do not claim that a test passed if it was not run. Distinguish static inspection from runtime verification.
+
+## 5. Minimum Code Review questions
+Before completion, answer:
+1. Did I search for existing functionality before creating anything?
+2. Can any new file be avoided without harming cohesion?
+3. Does every new class or abstraction have a real responsibility?
+4. Did I introduce a dependency that is not essential?
+5. Did I duplicate existing logic?
+6. Did I add unrequested functionality?
+7. Did I preserve validation, authorization, error handling, and transaction behavior?
+8. Is the code readable rather than merely short?
+9. Is the diff limited to the requested scope?
+10. Did I run and accurately report relevant tests?
+
+If any answer reveals unnecessary complexity, simplify before submitting.
+
+---
+
+# PART II — REPOSITORY GOVERNANCE AND GIT WORKFLOW
+
+## 6. Git branch and change management
+
+### 6.1 Before coding
+Run:
+- `git status --short`
+- `git branch --show-current`
+
+Never code or commit directly on `main`.
+
+If currently on `main`, create a dedicated branch from the appropriate updated base, subject to authorization:
+```bash
+git checkout -b <type>/<short-description>
+```
+Branch prefixes:
+- `feature/<name>` — new functionality.
+- `fix/<name>` — bug fix.
+- `refactor/<name>` — behavior-preserving restructuring.
+- `test/<name>` — test work.
+- `docs/<name>` — documentation.
+- `chore/<name>` — maintenance/configuration.
+
+Do not switch branches if doing so risks losing or carrying unrelated working-tree changes. Inspect and preserve them first.
+
+### 6.2 Commits
+Use Conventional Commits:
+```text
+<type>(<scope>): <short description>
+```
+Allowed types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`.
+
+Avoid vague messages such as `update`, `fix`, `done`, or `edit code`.
+
+Do not commit unless the user has authorized committing.
+
+### 6.3 Push, pull requests, and merge
+- Do not push or open a PR unless explicitly authorized.
+- Never merge directly into `main`.
+- The project leader / authorized maintainer retains final review and merge authority.
+- Before a PR, provide a summary, scope, test results, risks, and migration/configuration instructions.
+
+## 7. Repository documentation rules
+When updating the repository-root `README.md`:
+- Show the directory tree only to directory/folder level.
+- Do not list individual files in the root-level tree.
+- Put detailed file inventories and descriptions in the relevant project's `README.md`.
+
+Keep documentation accurate. Do not claim a feature, test, route, dependency, or deployment configuration exists unless repository evidence confirms it.
+
+## 8. Technology and dependency constraints
+The repository contains multiple projects. Apply the actual constraints of the target project; do not impose one project's architecture on another.
+
+### FoL Digital Library
+Documented constraints:
+- **Backend**: PHP 8.x, object-oriented PHP.
+- **Database**: MySQL/MariaDB or explicitly approved relational DBMS.
+- **Frontend**: HTML, CSS, JavaScript.
+- **UI libraries**: existing Bootstrap/Tailwind or approved styling libraries.
+- **Architecture**: MVC with Service and Repository/DAO patterns where justified by the established design.
+- Do not replace the PHP backend with Node.js, Python, Java, .NET, or another runtime.
+- Node.js may be used only for an already approved frontend build toolchain.
+- Do not add frameworks, libraries, or external dependencies without necessity, rationale, and approval.
+
+### TechCare Platform
+- First inspect its own README, configuration, entry points, and current implementation.
+- Preserve its established runtime and architecture unless a migration is authorized.
+- Do not assume FoL-specific directory structures or design patterns apply to TechCare.
+
+### Repository-level scripts
+Preserve supported operating systems and invocation behavior. Avoid adding runtime dependencies for simple maintenance tasks.
+
+---
+
+# PART III — PROJECT-SPECIFIC RULES: FoL DIGITAL LIBRARY
+These rules apply only to `project-fol-library/`. If source code contradicts documentation, report the discrepancy and inspect before changing behavior.
+
+## 9. FoL architecture and directory responsibilities
+
+| Directory | Responsibility |
+|---|---|
+| `app/Controllers/` | Handle HTTP requests, validate/sanitize request boundaries, delegate work, and return responses or render views. |
+| `app/Models/` | Represent domain entities and core domain data where the project uses them. |
+| `app/Services/` | Coordinate business rules, use cases, and transaction workflows. |
+| `app/Repositories/` | Perform database access and CRUD/query operations using PDO. |
+| `app/Middleware/` | Authentication, authorization/RBAC, and cross-cutting request checks. |
+| `app/Core/` | Shared infrastructure such as Router, Database, View, and Autoloader. Change only for infrastructure-level tasks. |
+| `app/Validators/` | Server-side validation of request input and domain constraints. |
+| `config/` | Application and operational configuration. Never hardcode credentials. |
+| `database/migrations/` | Version-controlled schema changes. |
+| `database/seeders/` | Seed and test-data generation. |
+| `routes/` | Route definitions and middleware mapping, according to the current router design. |
+| `resources/views/` | Presentation templates. No SQL or database connection code. |
+| `public/assets/` | Public CSS, JavaScript, images, and other static assets only. |
+| `storage/logs/` | Logs. Never write passwords, tokens, or unnecessary personal data. |
+| `storage/uploads/` | Uploaded files stored with appropriate access controls; prevent direct execution/access where required. |
+| `tests/Unit/` | Isolated unit tests. |
+| `tests/Integration/` | Integration tests for routes, layers, database behavior, and transactions. |
+
+Do not create a file in a directory solely because the directory exists. Its responsibility must be justified.
+
+## 10. FoL PHP standards and autoloading
+- Follow the PHP version actually configured and supported by the project (documented target: PHP 8.x).
+- Follow PSR-4 conventions used by the project:
+  - `App\` maps to `app/`.
+  - `Tests\` maps to `tests/`, if configured.
+- Use explicit parameter and return types where appropriate.
+- Use `declare(strict_types=1);` consistently with existing project conventions.
+- Preserve supported autoloading modes. The documented requirement is compatibility with Composer Autoload and standalone `App\Core\Autoloader`; do not remove either without inspecting runtime requirements and receiving approval.
+- Do not add Composer packages merely to replace working project infrastructure.
+
+## 11. FoL backend responsibilities and constraints
+- Controllers must not contain raw SQL queries.
+- Services coordinate business rules and transaction workflows; they must not render HTML or own HTTP routing.
+- Repositories own database queries and persistence; they must not make unrelated domain/business decisions.
+- Validators handle server-side input validation where needed.
+- Use PDO prepared statements for queries containing variable input.
+- Enforce authentication and authorization server-side for protected operations.
+- Keep schema, route, and API contract changes within the approved task scope.
+- Do not create empty or boilerplate classes to imitate a layer sequence.
+- Do not create every possible layer for every feature.
+
+### Conditional implementation sequence
+Use only the layers the feature actually needs. A typical database-backed use case may involve:
+1. **Repository** — only if a new or changed database operation is required.
+2. **Model/DTO** — only if the domain representation genuinely needs to change.
+3. **Service** — if business rules, orchestration, or transaction coordination are needed.
+4. **Validator** — if input validation is needed and not already handled by an appropriate existing validator.
+5. **Controller** — adapt the HTTP boundary and delegate.
+6. **Middleware** — only if authentication/authorization or another request-wide guard must change.
+7. **Routes** — only if a route must be added or changed.
+8. **Tests** — add/update tests at the relevant layers.
+
+This is not a requirement to create eight files. If a task affects one layer, modify only that layer and its directly affected tests/dependencies.
+
+## 12. FoL security and configuration
+- Never commit `.env` files, passwords, secret keys, or access tokens.
+- Declare new configuration keys in `.env.example`.
+- Load real values from environment/configuration using the existing project mechanism.
+- Missing required secrets/configuration must not silently fall back to known insecure production values.
+- Escape untrusted values rendered into HTML, using the project's safe output conventions; documented baseline:
+  ```php
+  htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
   ```
-  *(Ví dụ: `resources/views/home/index.php`, `resources/views/collections/index.php`, `resources/views/contact/index.php`)*.
-- **CẤM TUYỆT ĐỐI**: Không bao giờ tạo các file `.html` tĩnh rải rác bên trong thư mục `public/` (ví dụ cấm tạo `public/index.html`, `public/contact.html`, `public/collections.html`,...). Mọi file `.html` tĩnh rải rác trong `public/` được coi là vi phạm cấu trúc dự án và phải bị xóa bỏ ngay lập tức.
-- **Quản lý tài nguyên tĩnh**: Toàn bộ CSS, JavaScript, hình ảnh phải đặt tập trung trong `public/assets/`:
-  - `public/assets/css/`: Bảng kiểu mẫu CSS dùng chung hoặc riêng cho module.
-  - `public/assets/js/`: Script tương tác phía trình duyệt.
-  - `public/assets/images/`: Hình ảnh, biểu tượng, logo, banner hệ thống.
-
-### 3. Cơ chế định tuyến Clean URL qua Front Controller (`public/index.php`)
-- Mọi trang UI mới phải được đăng ký route trong Front Controller duy nhất tại `public/index.php`.
-- **Định dạng URL chuẩn**: Bắt buộc dùng Clean URL thân thiện người dùng, không để lộ phần mở rộng `.php` hoặc `.html`:
-  - Trang chủ: `/` $\rightarrow$ `resources/views/home/index.php`
-  - Bộ sưu tập: `/collections` $\rightarrow$ `resources/views/collections/index.php`
-  - Liên hệ: `/contact` $\rightarrow$ `resources/views/contact/index.php`
-- Front Controller chịu trách nhiệm:
-  1. Chuẩn hóa đường dẫn (tự động loại bỏ dấu gạch chéo cuối URL).
-  2. Ánh xạ an toàn tới file view tương ứng trong `resources/views/`.
-  3. Trả về mã HTTP `404 Not Found` kèm trang thông báo thân thiện nếu route hoặc view không tồn tại.
-
-### 4. Quy định chú thích (Comment) rõ ràng cho từng khối tính năng & thành phần
-- **Yêu cầu bắt buộc**: Mọi khối giao diện HTML/PHP template phải có comment chú thích rõ ràng ở đầu đoạn code để người đọc dễ dàng nhận biết đoạn code bên dưới hiển thị cái gì hoặc đảm nhận tính năng nào.
-- **Cách ghi ngắn gọn, rõ nghĩa**: Chỉ cần ghi tên tính năng hoặc thành phần hiển thị, không cần diễn giải rườm rà.
-  - Ví dụ trong HTML/PHP:
-    ```html
-    <!-- Header: Thanh điều hướng & chọn ngôn ngữ -->
-    ...
-    <!-- Banner chính & khung tìm kiếm tài liệu -->
-    ...
-    <!-- Danh sách bộ sưu tập nổi bật -->
-    ...
-    <!-- Khối thông tin liên hệ & bản đồ -->
-    ...
-    <!-- Phân trang danh sách -->
-    ```
-- **Đối với CSS và JavaScript**: Phân tách và ghi chú rõ các phần (ví dụ `/* ===== Banner & Search Bar ===== */`, `// Xử lý sự kiện chuyển tab danh mục`).
-- **Quyền tự chủ về thẩm mỹ**: Người code được tự quyết định chi tiết về màu sắc, kích thước, font chữ và phong cách hiển thị sao cho phù hợp và thẩm mỹ, không bị gò bó bởi bộ thông số cứng nhắc.
-
-### 5. Dữ liệu mẫu (Mock Data) & Tiêu chuẩn an toàn tầng View
-- Khai báo Mock Data rõ ràng bằng mảng PHP thuần (`array`) ở đầu file view hoặc file data mẫu dùng chung để giả lập cấu trúc dữ liệu thực tế.
-- **Bảo mật XSS**: Bắt buộc dùng `htmlspecialchars($value, ENT_QUOTES, 'UTF-8')` cho mọi biến mock data khi in ra HTML.
-- **Tuyệt đối cấm**: Không mở kết nối cơ sở dữ liệu (`PDO`, `mysqli`), không thực hiện truy vấn SQL (`SELECT`, `INSERT`,...) trực tiếp trong file view.
-
-### 6. Quy trình 5 bước triển khai một trang UI mới
-Khi thực hiện tạo một trang mới, thực hiện tuần tự theo 5 bước:
-
-| Bước | Hành động cụ thể |
-|---|---|
-| **1. Tạo nhánh Git** | Từ nhánh cập nhật mới nhất, tạo nhánh theo Rule 2: `git checkout -b feature/<tên-trang>-ui`. |
-| **2. Tạo View File** | Tạo thư mục và file view tại `resources/views/<module>/index.php`. |
-| **3. Bổ sung Assets** | Đặt file CSS/JS hoặc hình ảnh riêng vào `public/assets/css/`, `public/assets/js/`, `public/assets/images/`. |
-| **4. Đăng ký Route** | Mở `public/index.php` và thêm route Clean URL tương ứng trỏ tới file view vừa tạo. |
-| **5. Kiểm thử & Đẩy mã** | Chạy PHP Server (`php -S localhost:8000 -t public`), kiểm tra trực quan trên trình duyệt (desktop & mobile), commit theo chuẩn Conventional Commits `feat(ui): ...` và tạo PR tới Leader. |
+- Protect `storage/` from direct web access.
+- Do not log raw passwords, tokens, session identifiers, or unnecessary PII.
+- Apply CSRF protection according to the authentication and request model. Verify session-cookie versus bearer-token behavior rather than assuming every endpoint has identical requirements.
+- Enforce authorization on the server, not merely by hiding UI controls.
+- Apply safe upload handling, file type/size checks, and non-executable storage.
 
 ---
 
-## 📌 Rule 7: Bảng tiêu chí nghiệm thu giao diện (UI Acceptance Checklist)
+# PART IV — FoL UI AND FRONTEND RULES
 
-Trước khi gửi Pull Request hoặc báo cáo hoàn thành nhiệm vụ UI, Agent bắt buộc phải kiểm tra đạt 100% các tiêu chí sau:
+## 13. UI-only task boundary
+When explicitly assigned a UI-only/mockup task:
+- Work only on presentation code: PHP/HTML templates, CSS, static JavaScript, mock data, and minimum routing needed to display the page.
+- Do not create backend business logic, services, repositories, models, database tables, or migrations unless backend work is explicitly included.
+- Make the page render using mock data without requiring an active database connection.
+- Represent relevant states: populated, empty, loading (if applicable), error (if applicable), and pagination (if applicable).
 
-- [ ] **Vị trí file đúng chuẩn**: View nằm trong `resources/views/<module>/index.php`; không có bất kỳ file `.html` nào trong `public/`.
-- [ ] **Định tuyến Clean URL hoạt động**: Truy cập được trang qua URL sạch (ví dụ: `http://localhost:8000/<route>`) mà không cần gõ `.php` hay `.html`.
-- [ ] **Chú thích code đầy đủ (Comments)**: Đã để lại comment ngắn gọn, rõ nghĩa trước mỗi khối tính năng/hiển thị (đoạn code dưới hiển thị cái gì thì ghi tên cái đó ra).
-- [ ] **Tài nguyên tĩnh đúng vị trí**: Toàn bộ CSS, JS, hình ảnh đặt đúng trong thư mục `public/assets/`.
-- [ ] **Mock Data an toàn**: Dữ liệu mẫu hiển thị đầy đủ các trạng thái, có thoát mã ký tự đặc biệt qua `htmlspecialchars()`, không gọi DB trực tiếp.
-- [ ] **Responsive & Thẩm mỹ**: Giao diện hiển thị tốt, không vỡ layout khi co dãn màn hình, bố cục trực quan hài hòa.
-- [ ] **Tuân thủ Git Workflow**: Commit đúng định dạng `feat(ui): ...`, push lên nhánh `feature/...` và tạo PR chờ Leader duyệt (Rule 2).
+Do not use mock data in a production backend feature unless explicitly requested.
 
----
+## 14. FoL view and asset locations
+Documented view location:
+```text
+project-fol-library/resources/views/<module>/index.php
+```
+Examples: `resources/views/home/index.php`, `resources/views/collections/index.php`, `resources/views/contact/index.php`.
 
-# PHẦN III: QUY ĐỊNH PHÁT TRIỂN BACKEND (BACKEND CODING RULES)
+Static assets belong centrally under:
+- `public/assets/css/`
+- `public/assets/js/`
+- `public/assets/images/`
 
-## 📌 Rule 8: Nguyên tắc chung phát triển Backend
-- Chỉ triển khai Backend bằng PHP, sử dụng MySQL/MariaDB và PDO theo cấu hình dự án.
-- Tuân thủ kiến trúc MVC kết hợp Service–Repository hiện có.
-- Trước khi tạo file mới, kiểm tra code và thành phần tương ứng đã tồn tại chưa.
-- Chỉ tạo hoặc sửa file thuộc phạm vi tính năng được giao; không tự ý thay đổi thiết kế, database schema hoặc API contract đã duyệt.
-- Không gộp Controller, nghiệp vụ, truy vấn SQL và giao diện vào cùng một file.
-- Không tạo file hoặc lớp không cần thiết chỉ để tuân theo cấu trúc mẫu.
+Do not create loose static `.html` pages in `public/` when the established architecture expects routed PHP views. Inspect routing and deployment behavior before removing any existing static page.
 
-## 📌 Rule 9: Quy định code theo thư mục
+## 15. FoL routing and clean URLs
+- Register new UI routes through the established front controller/router.
+- Use clean URLs without `.php` or `.html` extensions where supported.
+- Normalize paths consistently.
+- Resolve routes through explicit, safe mappings; never construct arbitrary filesystem paths from untrusted URL input.
+- Return an appropriate HTTP 404 response for unknown routes or missing views.
+- Do not introduce a second routing mechanism alongside the existing router.
 
-| Thư mục | Trách nhiệm và loại code cần viết |
-|---|---|
-| `app/Controllers/` | Nhận HTTP request, lấy dữ liệu đầu vào, gọi Service và trả response hoặc render View. |
-| `app/Models/` | Định nghĩa thực thể và cấu trúc dữ liệu nghiệp vụ theo thiết kế (`Book.php`, `User.php`, `Loan.php`). |
-| `app/Services/` | Xử lý nghiệp vụ như mượn/trả sách, kiểm tra điều kiện mượn, xử lý vi phạm và điều phối thao tác dữ liệu. |
-| `app/Repositories/` | Viết truy vấn SQL và thao tác CRUD bằng PDO; luôn sử dụng prepared statements. |
-| `app/Middleware/` | Xử lý xác thực đăng nhập, phân quyền và các kiểm tra request dùng chung. |
-| `app/Core/` | Chứa hạ tầng dùng chung (Router, Database connection, View engine, Autoloader). Chỉ sửa khi mở rộng nền tảng. |
-| `app/Validators/` | Kiểm tra dữ liệu đầu vào phía server theo quy tắc đã thống nhất. |
-| `config/` | Cấu hình ứng dụng, database và môi trường; không hardcode thông tin bí mật trong mã nguồn. |
-| `database/migrations/` | Tạo hoặc thay đổi schema theo migration đã được phê duyệt. Không tự ý sửa schema khi làm tính năng thường. |
-| `database/seeders/` | Viết dữ liệu mẫu phục vụ khởi tạo hoặc phát triển khi được yêu cầu. |
-| `routes/` | Khai báo URL, HTTP method, Controller và middleware tương ứng. |
-| `resources/views/` | Chứa PHP template phục vụ giao diện; không đặt truy vấn SQL hoặc nghiệp vụ Backend tại đây. |
-| `public/assets/` | Chỉ chứa tài nguyên tĩnh công khai. Không đặt logic nghiệp vụ Backend hoặc thông tin bí mật tại đây. |
-| `storage/logs/` | Lưu log lỗi và hoạt động theo cấu hình; không ghi mật khẩu, token hoặc dữ liệu nhạy cảm. |
-| `storage/uploads/` | Lưu file tải lên theo chính sách bảo mật; không mặc định cho phép truy cập trực tiếp từ trình duyệt. |
-| `tests/Unit/` | Chứa unit test cho các thành phần Backend độc lập. |
-| `tests/Integration/` | Chứa test tích hợp giữa các lớp, database và endpoint khi phù hợp. |
+The front controller is documented as `public/index.php`; verify the current implementation before modifying it.
 
-## 📌 Rule 10: Thứ tự triển khai một tính năng Backend
-Thực hiện nghiêm ngặt theo trình tự 8 bước:
-1. **Repository:** Triển khai truy vấn dữ liệu nếu tính năng cần truy cập database.
-2. **Model:** Bổ sung hoặc cập nhật thực thể nếu kiến trúc yêu cầu.
-3. **Service:** Triển khai quy tắc nghiệp vụ và điều phối thao tác dữ liệu.
-4. **Validator:** Bổ sung kiểm tra đầu vào nếu cần.
-5. **Controller:** Tiếp nhận request, gọi Service và trả response.
-6. **Middleware:** Bổ sung hoặc cấu hình xác thực, phân quyền nếu cần.
-7. **Routes:** Đăng ký endpoint và gắn middleware phù hợp.
-8. **Integration:** Rà soát kết nối giữa các lớp và chuyển sang quy trình kiểm thử.
+## 16. UI templates, comments, mock data, and accessibility
+- Keep templates focused on rendering.
+- Do not open PDO/mysqli connections or execute SQL in a view.
+- Escape all untrusted dynamic output.
+- Keep mock data clearly separated from rendering logic; use a shared mock-data file only when reuse or clarity justifies it.
+- Use concise section comments for substantial or non-obvious UI blocks. Do not add noisy comments before every trivial HTML element.
+- Group CSS and JavaScript by meaningful component/feature.
+- Preserve responsive behavior and avoid horizontal overflow.
+- Include semantic HTML, accessible labels, keyboard behavior, and visible focus states where relevant.
+- Reuse shared CSS/JS utilities when their behavior matches; do not duplicate global utilities across pages.
 
-*Lưu ý: Không tạo file ở bước không cần thiết. Nếu thay đổi chỉ liên quan đến một lớp, chỉ sửa lớp đó và các thành phần thực sự bị ảnh hưởng.*
-
-## 📌 Rule 11: Các quy định bắt buộc trong Backend
-- Controller không chứa truy vấn SQL trực tiếp.
-- Service không chịu trách nhiệm render HTML hoặc xử lý HTTP routing.
-- Repository không chứa quy tắc nghiệp vụ.
-- Mọi truy vấn có dữ liệu đầu vào phải sử dụng prepared statements.
-- Mọi endpoint cần bảo vệ phải được kiểm tra quyền ở phía server.
-- Không tự ý thay đổi database schema, route hoặc response contract ngoài phạm vi được duyệt.
-- Không tự kết luận code đã vượt qua kiểm thử; phải thực hiện theo Testing Rules riêng.
-- Sau mỗi nhiệm vụ, báo cáo các file đã tạo/sửa và nội dung thay đổi.
+## 17. UI acceptance checklist
+Before declaring a UI task complete, verify applicable items:
+- [ ] View is in the correct project view directory.
+- [ ] Route works using the established router and clean URL convention.
+- [ ] Assets are in the correct shared asset directories.
+- [ ] No SQL/database connection exists in the view.
+- [ ] Dynamic output is safely escaped.
+- [ ] Required populated/empty/loading/error states are represented.
+- [ ] Responsive layout works at relevant desktop and mobile widths.
+- [ ] No broken links, console errors, or missing assets.
+- [ ] Keyboard and form interactions work where applicable.
+- [ ] Only task-relevant files changed.
+- [ ] Relevant checks/tests were executed and reported.
 
 ---
 
-# PHẦN IV: QUY ĐỊNH KIỂM THỬ (TESTING RULES)
+# PART V — TESTING AND INDEPENDENT VERIFICATION
 
-## 📌 Rule 12: Vai trò và nguyên tắc kiểm thử độc lập
-- Đóng vai trò Testing Agent độc lập sau khi Coding Agent hoàn thành nhiệm vụ.
-- Kiểm thử bám sát yêu cầu và tiêu chí chấp nhận đã duyệt; không tự ý thay đổi hoặc tự tạo tiêu chí nghiệp vụ mới.
-- Không mặc định code chạy được đồng nghĩa với tính năng đúng; tuyệt đối không báo PASS nếu chưa thực hiện phép kiểm tra thực tế.
-- Phân biệt minh bạch 4 trạng thái: **PASS**, **FAIL**, **BLOCKED**, **NOT RUN**.
+## 18. Testing agent independence
+A separate Testing Agent must evaluate implementation independently against:
+- The user's requirement.
+- Explicit acceptance criteria.
+- Existing documented behavior.
+- Relevant security and data-integrity constraints.
 
-## 📌 Rule 13: Quy trình và các giai đoạn kiểm thử trọng yếu
+Do not invent business requirements. Do not change test expectations merely to make defective code pass. If a test appears incorrect, provide evidence and request confirmation before changing it.
 
-| Giai đoạn | Nhiệm vụ kiểm thử trọng tâm |
+## 19. Required test statuses
+Use exactly these statuses:
+- **PASS** — test executed and actual result matches expected result.
+- **FAIL** — test executed and result does not match expected result.
+- **BLOCKED** — test could not execute because of a concrete environment, dependency, permission, or data issue.
+- **NOT RUN** — test has not been executed.
+
+Never report PASS based only on code inspection or prediction.
+
+A feature cannot receive an overall PASS if any mandatory in-scope test is FAIL, BLOCKED, or NOT RUN. Report partial results honestly.
+
+## 20. Testing workflow
+Choose tests according to scope and actual project tooling.
+1. **Scope and test design**: identify changed behavior, success/failure paths, invalid input, edge cases, affected routes/classes/assets/tables, and external contracts.
+2. **Static checks**: PHP syntax (`php -l`), autoloading/namespaces, configured static analysis, routes, prepared statements, secrets exposure, and configured frontend lint/build checks.
+3. **Unit tests**: test isolated logic, validators, services, and other units where test infrastructure exists.
+4. **Integration tests**: verify relevant layers and database behavior, including transaction commit/rollback, authentication/authorization, persistence, and error propagation.
+5. **Functional tests**: verify valid/invalid requests, missing resources, unauthorized/forbidden access, boundary values, pagination/filtering, UI states, and navigation as relevant.
+6. **Security tests**: test relevant SQL injection, XSS, CSRF, authentication/RBAC bypass, token exposure, unsafe uploads, and direct storage access risks.
+7. **Regression tests**: rerun the failing test, test dependent modules, and run the full available suite when feasible. Explain anything not run.
+
+Do not install new tools without approval.
+
+## 21. Defect reporting
+For every defect, report:
+- Exact reproduction steps.
+- Relevant sanitized input.
+- Expected result and actual result.
+- Environment and target commit/branch.
+- Relevant logs with secrets and sensitive data removed.
+- Severity and affected component.
+- Whether the defect is reproducible.
+
+Do not silently modify unrelated code to work around a defect.
+
+## 22. Test sign-off report
+Every completed implementation should include:
+1. Scope and target branch/commit.
+2. Environment and tools used.
+3. Test commands executed.
+4. Results by test category.
+5. PASS/FAIL/BLOCKED/NOT RUN statuses.
+6. Defects and severity.
+7. Tests omitted or blocked and reasons.
+8. Final verdict: PASS, FAIL, or BLOCKED.
+
+---
+
+# PART VI — CHANGE REPORTING AND QUALITY GATES
+
+## 23. Required implementation report
+At task completion, report:
+
+### A. Change summary
+- What behavior was implemented or fixed.
+- What was intentionally left out of scope.
+
+### B. File-level changes
+- Files modified.
+- Files created, with a reason for each.
+- Files deleted, with evidence that deletion is safe.
+
+### C. Code complexity
+- Approximate LOC added and removed, if measurable.
+- New classes, functions, methods, components, and abstractions.
+- Existing code reused.
+- Duplicate logic removed or avoided.
+- Dependencies added or removed.
+
+Do not treat LOC as a quality score by itself. Explain material increases where they support correctness, security, or clarity.
+
+### D. Verification
+- Commands actually executed.
+- Test results and statuses.
+- Manual checks performed.
+- Tests not run and why.
+
+### E. Risks
+- Remaining risks.
+- Configuration or migration steps.
+- Backward-compatibility concerns.
+- Follow-up work that is genuinely necessary.
+
+## 24. Minimum Code Quality Gate
+Before handoff, all applicable gates must be satisfied:
+
+| Gate | Required condition |
 |---|---|
-| **1. Phạm vi test** | Đọc yêu cầu; xác định luồng thành công, thất bại, ca biên và các lớp/endpoint/bảng CSDL bị ảnh hưởng. |
-| **2. Kiểm tra tĩnh** | Chạy `php -l` cú pháp; rà soát autoload, dependency, route mapping, prepared statements và kiểm tra lộ lọt bí mật. |
-| **3. Unit test** | Kiểm thử độc lập Service (nghiệp vụ), Repository (truy vấn), Controller (điều phối), Validator (dữ liệu biên). Cách ly DB nếu có thể. |
-| **4. Integration test** | Kiểm tra chuỗi Route $\rightarrow$ Controller $\rightarrow$ Service $\rightarrow$ Repository $\rightarrow$ DB; kiểm tra rollback transaction và auth trên môi trường test riêng. |
-| **5. Functional test** | Kiểm tra trường hợp thành công, dữ liệu không hợp lệ, không tìm thấy, không đủ quyền và các ca biên (chuỗi rỗng, ký tự đặc biệt, phân trang). |
-| **6. Security test** | Kiểm tra SQL Injection, XSS, CSRF, bypass phân quyền endpoint, lộ token/lỗi nội bộ và bắt buộc validation phía server. |
+| **Scope** | No unrelated feature or cleanup was added. |
+| **Reuse** | Relevant existing code was searched and reused where appropriate. |
+| **Files** | Every new/deleted file has a documented reason. |
+| **Abstraction** | No unjustified class or layer was introduced. |
+| **Duplication** | No avoidable duplicate logic was added. |
+| **Dependencies** | No unapproved dependency was added. |
+| **Security** | Validation, authorization, escaping, and data protection remain correct. |
+| **Compatibility** | Existing contracts and behavior are preserved unless approved to change. |
+| **Tests** | Relevant checks are executed and honestly reported. |
+| **Diff** | Final diff is focused and reviewable. |
 
-## 📌 Rule 14: Quy tắc xử lý khi phát hiện lỗi & Regression test
-- **Khi phát hiện lỗi**: Ghi lại bước tái hiện, input, kết quả mong đợi vs thực tế, log lỗi (không lộ bí mật); xác định thành phần gây lỗi và báo Coding Agent sửa.
-- **Nguyên tắc test**: Tuyệt đối không sửa test case để biến lỗi implementation thành PASS (trừ khi nhóm xác nhận test sai yêu cầu).
-- **Regression test**: Sau khi sửa lỗi, bắt buộc chạy lại test thất bại, kiểm tra các module phụ thuộc liên quan và chạy bộ test tổng thể trước khi nghiệm thu.
+If a gate cannot be satisfied, mark it BLOCKED or explain the exception. Do not conceal it.
 
-## 📌 Rule 15: Điều kiện kết luận & Chuẩn báo cáo kiểm thử
-- **Điều kiện kết luận:**
-  - **PASS**: 100% kiểm tra bắt buộc trong phạm vi đều đạt kết quả thực tế.
-  - **FAIL**: Có ít nhất một kiểm tra bắt buộc thất bại.
-  - **BLOCKED**: Không thể kiểm tra do thiếu môi trường, dependency, quyền hoặc dữ liệu.
-  - **NOT RUN**: Chưa thực hiện kiểm tra. *Không báo cáo tính năng PASS khi còn test ở trạng thái FAIL, BLOCKED hoặc NOT RUN.*
-- **Nội dung báo cáo kiểm thử tối thiểu:**
-  1. Phạm vi và phiên bản code được kiểm thử.
-  2. Môi trường và công cụ đã sử dụng.
-  3. Danh sách test case: Input, Kết quả mong đợi vs Kết quả thực tế.
-  4. Kết quả từng loại test (Static, Unit, Integration, Functional, Security, Regression).
-  5. Các lỗi phát hiện, mức độ ảnh hưởng và cách tái hiện.
-  6. Các test chưa chạy hoặc bị chặn kèm lý do cụ thể.
-  7. Kết luận tổng thể: **PASS**, **FAIL** hoặc **BLOCKED** (dựa trên số liệu và log thực tế, không tự tạo kết quả).
+---
+
+# PART VII — REUSABLE TASK PROMPT
+
+## 25. Minimum-Code Implementation Prompt
+Use this prompt when assigning a coding task. The agent must also follow this entire `AGENTS.md`.
+
+```text
+Task:
+[Describe the requested feature, bug fix, or change.]
+
+Required behavior / acceptance criteria:
+[Specify expected behavior and how completion will be verified.]
+
+Scope restrictions:
+[Specify files/modules that must or must not be changed, if any.]
+
+Before editing:
+1. Read the root AGENTS.md and target project's documentation.
+2. Inspect Git status and current branch. Do not work directly on main.
+3. Trace the relevant existing implementation and its callers.
+4. Search for reusable code before proposing new files, classes, methods, helpers, services, repositories, components, or dependencies.
+5. Identify the smallest maintainable implementation.
+6. List proposed files to modify/create/delete and justify each new file, abstraction, and dependency.
+7. Identify security, data-integrity, API, route, schema, and regression risks.
+
+Implementation rules:
+- Implement only the requested scope.
+- Reuse or extend existing code when appropriate.
+- Avoid unnecessary files, abstractions, dependencies, configuration, and generic frameworks.
+- Do not duplicate existing business logic.
+- Do not compress code into unreadable one-liners to reduce LOC.
+- Do not remove validation, authorization, error handling, or tests to reduce LOC.
+- Preserve existing behavior and contracts unless explicitly authorized to change them.
+- Do not commit, push, merge, deploy, or run destructive migrations unless explicitly authorized.
+
+After editing:
+1. Review the complete diff.
+2. Run relevant syntax checks, tests, and regression checks.
+3. Check for duplicate logic, unused code, unnecessary files, and unjustified abstractions.
+4. Report files changed/created/deleted and why.
+5. Report approximate LOC added/removed when measurable.
+6. Report tests with exact commands and PASS/FAIL/BLOCKED/NOT RUN status.
+7. State remaining risks and unverified behavior.
+
+If the task cannot be implemented safely within scope, stop before making risky changes and explain the conflict or missing information.
+
+Optimize for minimum maintainable code and minimum justified change—not minimum LOC at any cost.
+```
+
+---
+
+# PART VIII — LIMITATIONS AND INTERPRETATION
+1. This document does not replace task-specific acceptance criteria.
+2. It does not authorize destructive operations, production changes, dependency installation, commits, pushes, merges, or deployments.
+3. A file being unreferenced by a simple text search does not prove it is unused. Consider dynamic routes, reflection, direct URLs, external clients, scripts, and runtime behavior.
+4. Passing the current test suite does not prove the entire application is defect-free. State actual coverage and limitations.
+5. Lower LOC does not automatically mean better code. Correctness, security, cohesion, clarity, and maintainability take priority.
+6. When repository evidence contradicts this document, do not guess. Report the discrepancy and request a decision if it affects implementation.
+
+---
+*End of AGENTS.md*

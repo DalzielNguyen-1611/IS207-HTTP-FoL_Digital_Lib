@@ -403,9 +403,6 @@ $pendingCount = (new \App\Repositories\UserRepository())->countPendingStudents()
             </section>
 
             <!-- Ghi chú quản lý dữ liệu thật -->
-            <p class="staff-note">
-                Hệ thống đồng bộ dữ liệu thời gian thực giữa danh mục đầu sách, số bản sách vật lý và vị trí lưu trữ tại Thư viện FoL.
-            </p>
 
             <!-- Thông báo phản hồi kết quả thao tác -->
             <div id="staff-edit-feedback" class="staff-note" role="status" style="margin-top:12px;font-weight:500;"></div>
@@ -438,7 +435,6 @@ $pendingCount = (new \App\Repositories\UserRepository())->countPendingStudents()
                     <input id="edit-id" type="text" maxlength="50" required style="flex:1;">
                     <button type="button" id="btn-generate-id" class="staff-action-button" title="Sinh mã tự động">Tự sinh</button>
                 </div>
-                <small style="color:#64748b;font-size:11px;">Mã sách duy nhất đại diện cho đầu sách (VD: KV-ANT-0015).</small>
             </div>
 
             <!-- Thông tin tài liệu -->
@@ -477,7 +473,6 @@ $pendingCount = (new \App\Repositories\UserRepository())->countPendingStudents()
                         value="1"
                         required
                     >
-                    <small id="note-copies" style="color:#64748b;font-size:11px;">Số cuốn sách vật lý sẽ được tạo tự động.</small>
                 </div>
             </div>
 

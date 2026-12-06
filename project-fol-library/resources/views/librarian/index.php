@@ -203,10 +203,6 @@ if (!isset($statistics) || !isset($readingShifts) || !isset($attentionLoans) || 
                         </article>
                     <?php endforeach; ?>
                 </div>
-
-                <p class="staff-note">
-                    Số liệu ghi nhận theo các ca đọc và lượt đặt chỗ thực tế trong ngày tại Thư viện FoL.
-                </p>
             </section>
 
             <!-- Phiếu cần theo dõi -->
@@ -284,9 +280,6 @@ if (!isset($statistics) || !isset($readingShifts) || !isset($attentionLoans) || 
             </section>
 
             <!-- Ghi chú vận hành -->
-            <p class="staff-note">
-                Hệ thống đồng bộ dữ liệu thời gian thực giữa phiếu mượn, bản sách vật lý và phòng đọc.
-            </p>
         </div>
     </main>
 <?php require __DIR__ . '/../partials/footer.php'; ?>

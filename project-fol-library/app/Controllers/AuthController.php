@@ -78,12 +78,17 @@ class AuthController
             description: 'Đăng nhập thành công với vai trò ' . ($user['ma_vai_tro'] ?? '')
         );
 
-        // Xác định đường dẫn điều hướng theo vai trò
-        $redirectUrl = match ($user['ma_vai_tro'] ?? '') {
-            'ADMIN' => '/admin/settings',
-            'LIBRARIAN' => '/librarian',
-            default => (($user['trang_thai'] ?? '') === 'ChoDuyet') ? '/onboarding' : '/profile',
-        };
+        // Xác định đường dẫn điều hướng theo vai trò (hoặc redirect an toàn nếu có)
+        $requestedRedirect = trim((string)($input['redirect'] ?? ''));
+        if ($requestedRedirect !== '' && str_starts_with($requestedRedirect, '/') && !str_starts_with($requestedRedirect, '//')) {
+            $redirectUrl = $requestedRedirect;
+        } else {
+            $redirectUrl = match ($user['ma_vai_tro'] ?? '') {
+                'ADMIN' => '/admin/settings',
+                'LIBRARIAN' => '/librarian',
+                default => (($user['trang_thai'] ?? '') === 'ChoDuyet') ? '/onboarding' : '/profile',
+            };
+        }
 
         return [
             'success' => true,

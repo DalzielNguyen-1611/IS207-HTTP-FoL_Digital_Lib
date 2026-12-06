@@ -1000,19 +1000,19 @@ if (!isset($majors) || empty($majors)) {
             if (!file) return;
 
             if (file.size === 0) {
-                alert('Tệp bạn vừa chọn không có dữ liệu (0 bytes). Vui lòng chọn một file ảnh thực tế.');
+                folToast({ type: (String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("thành công") || String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("hoàn tất") || String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("đã lưu") || String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("đã thêm") || String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("đã xóa") || String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Tệp bạn vừa chọn không có dữ liệu (0 bytes }). Vui lòng chọn một file ảnh thực tế.');
                 resetFileInput();
                 return;
             }
 
             if (file.size > 10 * 1024 * 1024) {
-                alert('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.');
+                folToast({ type: (String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("thành công") || String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("hoàn tất") || String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("đã lưu") || String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("đã thêm") || String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("đã xóa") || String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.' });
                 resetFileInput();
                 return;
             }
 
             if (!file.type.match('image.*')) {
-                alert('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).');
+                folToast({ type: (String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("thành công") || String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("hoàn tất") || String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("đã lưu") || String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("đã thêm") || String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("đã xóa") || String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP }).');
                 resetFileInput();
                 return;
             }
@@ -1025,7 +1025,7 @@ if (!isset($majors) || empty($majors)) {
                     previewBox.classList.add('active');
                 };
                 previewImg.onerror = function() {
-                    alert('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.');
+                    folToast({ type: (String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("thành công") || String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("hoàn tất") || String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("đã lưu") || String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("đã thêm") || String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("đã xóa") || String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.' });
                     resetFileInput();
                 };
                 previewImg.src = e.target.result;
