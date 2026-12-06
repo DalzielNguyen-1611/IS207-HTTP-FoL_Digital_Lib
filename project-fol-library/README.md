@@ -172,3 +172,5 @@ Mọi thành viên và AI Agent khi tham gia phát triển dự án bắt buộc
 - **Quy trình Git**: Luôn kiểm tra nhánh trước khi viết code. Cấm code trực tiếp trên `main`. Bắt buộc tạo nhánh riêng (`feature/`, `fix/`, `docs/`,...) và tạo PR. Chỉ Trưởng nhóm Nguyễn Đoàn Đức Hiếu ([@DalzielNguyen-1611](https://github.com/DalzielNguyen-1611)) mới có quyền merge vào `main`.
 - **Trình tự 8 bước Backend**: Repository $\rightarrow$ Model $\rightarrow$ Service $\rightarrow$ Validator $\rightarrow$ Controller $\rightarrow$ Middleware $\rightarrow$ Routes $\rightarrow$ Integration.
 - **Quy định Testing độc lập**: Không tự ý báo PASS khi chưa thực hiện phép thử thực tế. Báo cáo phân biệt rõ: PASS, FAIL, BLOCKED, NOT RUN.
+
+<!-- -->
