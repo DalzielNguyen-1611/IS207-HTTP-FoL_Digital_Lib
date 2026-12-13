@@ -1,4 +1,166 @@
 /* ===== Biểu mẫu tại quầy ===== */
+#return-books {
+  container-type: inline-size;
+}
+
+.return-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.return-search-row button,
+#return-books .btn-return-book {
+  background: #24445c;
+  border-color: #24445c;
+  color: white;
+  font-weight: 600;
+}
+
+#return-search label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#borrower-profile {
+  margin-top: 20px;
+  padding: 16px;
+  border-left: 4px solid #d8b76a;
+  border-radius: 8px;
+  background: #f0f6fa;
+  overflow-wrap: anywhere;
+}
+
+#borrower-info {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #496579;
+}
+
+#return-results[hidden] {
+  display: none;
+}
+
+#return-books #counter-empty:not(:empty) {
+  margin: 20px 0 12px;
+  font-weight: 600;
+  color: #24445c;
+}
+
+#counter-loans-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#counter-loans-table thead {
+  background: #f6f2e6;
+  font-size: 13px;
+}
+
+#counter-loans-table :is(th, td) {
+  text-align: left;
+  padding: 15px 12px;
+  border-bottom: 1px solid #e6e1d3;
+}
+
+#counter-loans-table th[scope="row"] {
+  overflow-wrap: anywhere;
+}
+
+#counter-loans-table thead th:last-child {
+  text-align: right;
+}
+
+.loan-identifiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #526a7d;
+}
+
+#counter-loans-table td {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.mobile-due-label {
+  display: none;
+}
+
+.loan-deadline .loan-status {
+  display: block;
+  margin-top: 4px;
+  color: #22664c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.loan-deadline .is-overdue {
+  color: #a83224;
+}
+
+.return-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.return-actions .staff-action-button {
+  padding: 10px 12px;
+  font-size: 13px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+@container (max-width: 680px) {
+  #counter-loans-table thead {
+    display: none;
+  }
+
+  #counter-loans-table, #counter-loans, #counter-loans tr {
+    display: block;
+  }
+
+  #counter-loans tr {
+    padding: 16px 0;
+    border-top: 1px solid #ded7c5;
+  }
+
+  #counter-loans-table :is(th, td) {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+  }
+
+  #counter-loans-table .loan-deadline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 12px 0;
+  }
+
+  .mobile-due-label {
+    display: inline;
+  }
+
+  .return-actions {
+    flex-wrap: wrap;
+  }
+
+  .return-actions button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
 .counter-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -361,13 +523,6 @@
   font-size: 11px;
   line-height: 1.6;
 }
-/* Bảng phiếu mượn: tiêu đề cột căn giữa, thông báo gọn gần tiêu đề */
 .staff-panel[aria-labelledby="counter-loans-title"] > h2 {
   margin-bottom: 12px;
-}
-.staff-panel[aria-labelledby="counter-loans-title"] > #counter-empty {
-  margin: 0 0 4px;
-}
-#counter-loans-table thead th {
-  text-align: center;
 }

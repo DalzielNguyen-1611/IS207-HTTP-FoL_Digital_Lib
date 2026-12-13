@@ -18,6 +18,7 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
     <!-- Metadata & tài nguyên giao diện -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="<?= htmlspecialchars(\App\Core\Session::getCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
     <title>Cấu hình hệ thống · Thư viện Khoa Văn học</title>
 
     <link rel="icon" type="image/png" href="/assets/images/logo70.png">
@@ -33,84 +34,10 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
     <link rel="stylesheet" href="/assets/css/admin-ui.css">
 </head>
 <body class="admin-ui">
-    <header class="header">
-        <a class="brand" href="/" title="Về trang chủ Thư viện">
-            <img class="brand-logo" src="/assets/images/logo70.png" alt="Logo Khoa Văn học">
-            <span>
-                <span class="brand-label">USSH · VNU-HANOI</span>
-                <strong>Thư viện Khoa Văn học</strong>
-            </span>
-        </a>
-
-        <nav id="primary-navigation" class="navigation" aria-label="Điều hướng chính">
-            <a href="/">Trang chủ</a>
-
-            <!-- Menu thả xuống: Dịch vụ thư viện -->
-            <div class="nav-dropdown">
-                <button type="button" class="nav-dropdown-trigger" aria-expanded="false" aria-haspopup="true">
-                    <span>Dịch vụ</span>
-                    <svg class="nav-dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg>
-                </button>
-                <div class="nav-dropdown-menu" role="menu">
-                    <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-title">Tra cứu sách</span>
-                    </a>
-                    <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                    </a>
-                </div>
-            </div>
-
-            <?php 
-                $isAuthenticated = \App\Core\Session::isAuthenticated();
-                $navRole = $isAuthenticated ? \App\Core\Session::getRoleCode() : null;
-            ?>
-
-            <?php if ($navRole !== 'ADMIN' && $navRole !== 'LIBRARIAN'): ?>
-                <a href="/about">Giới thiệu</a>
-                <a href="/rules">Nội quy</a>
-                <a href="/feedback">Góp ý</a>
-                <a href="/contact">Liên hệ</a>
-            <?php endif; ?>
-
-            <?php if ($isAuthenticated): ?>
-                <?php if ($navRole === 'ADMIN'): ?>
-                    <a href="/librarian">Cán bộ</a>
-                    <a href="/admin/settings" class="active" aria-current="page">Quản trị</a>
-                <?php elseif ($navRole === 'LIBRARIAN'): ?>
-                    <a href="/librarian">Cán bộ</a>
-                <?php else: ?>
-                    <a href="/profile">Cá nhân</a>
-                <?php endif; ?>
-            <?php endif; ?>
-        </nav>
-
-        <button class="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Mở menu" onclick="const nav=this.closest('header').querySelector('.navigation'); const expanded=this.getAttribute('aria-expanded')==='true'; this.setAttribute('aria-expanded',String(!expanded)); this.setAttribute('aria-label',expanded?'Mở menu':'Đóng menu'); nav.classList.toggle('is-open',!expanded);">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
-        </button>
-
-        <!-- Trạng thái xác thực người dùng / Đăng xuất -->
-        <?php if ($isAuthenticated): ?>
-            <?php
-                $currentUser = \App\Core\Session::getAuthUser();
-                $userName = htmlspecialchars($currentUser['ho_ten'] ?? $currentUser['email'] ?? 'Người dùng', ENT_QUOTES, 'UTF-8');
-            ?>
-            <div class="user-nav-group" style="display:inline-flex;align-items:center;gap:10px;">
-                <span class="login-button" style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:8px 16px;background:#f8fafc;border-color:#cbd5e1;cursor:default;" title="Tài khoản quản trị">
-                    <span style="display:inline-block;width:8px;height:8px;background:#10b981;border-radius:50%;box-shadow:0 0 0 2px rgba(16,185,129,0.2);"></span>
-                    <span><?= $userName ?></span>
-                </span>
-                <a href="/logout" class="login-button" style="display:inline-flex;align-items:center;font-size:13px;font-weight:600;padding:8px 14px;color:#dc2626;border-color:#fecaca;background:#fff5f5;text-decoration:none;" title="Đăng xuất">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                    Đăng xuất
-                </a>
-            </div>
-        <?php else: ?>
-            <a class="login-button" href="/login">Đăng nhập</a>
-        <?php endif; ?>
-    </header>
+    <?php
+    $headerCurrentPath = '/admin/settings';
+    require __DIR__ . '/../partials/header.php';
+    ?>
 
     <main class="staff-layout">
         <nav class="staff-sidebar" aria-label="Menu quản trị hệ thống">
@@ -118,24 +45,18 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
             <a href="/admin/users">Người dùng</a>
             <a href="/admin/audit">Nhật ký</a>
             <a href="/admin/settings" aria-current="page">Cấu hình</a>
-            <a href="/librarian">Giao diện cán bộ</a>
-            <a href="/profile">Giao diện cá nhân (SV)</a>
         </nav>
 
         <div class="staff-content">
             <section class="staff-intro">
                 <span class="staff-eyebrow">QUY TẮC NGHIỆP VỤ & THAM SỐ TOÀN CỤC</span>
                 <h1>Cấu hình hệ thống thư viện</h1>
-                <p>Điều chỉnh các thông số mượn, giữ, trả sách, ngày nghỉ lễ và theo dõi hàng đợi email tự động.</p>
             </section>
 
             <!-- 1. Biểu mẫu cấu hình quy tắc tuần hoàn sách -->
             <form id="circulation-settings-form">
                 <section class="staff-panel" aria-labelledby="circulation-title">
                     <h2 id="circulation-title">Quy tắc Mượn, Giữ và Gia hạn sách</h2>
-                    <p class="staff-note">
-                        Tất cả các giá trị dưới đây được lưu tập trung trong bảng <code>cai_dat_he_thong</code> và áp dụng ngay lập tức cho các giao dịch tại quầy và trực tuyến.
-                    </p>
 
                     <div class="settings-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px;">
                         <div class="settings-field">
@@ -151,11 +72,6 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
                         <div class="settings-field">
                             <label for="set-max-loans">Số cuốn mượn tối đa cùng lúc</label>
                             <input id="set-max-loans" name="max_concurrent_loans" type="number" min="1" max="20" value="<?= htmlspecialchars((string)$val('max_concurrent_loans', 3), ENT_QUOTES, 'UTF-8') ?>" required>
-                        </div>
-
-                        <div class="settings-field">
-                            <label for="set-month-loans">Giới hạn mượn trong 1 tháng (30 ngày)</label>
-                            <input id="set-month-loans" name="max_loans_per_month" type="number" min="0" max="50" value="<?= htmlspecialchars((string)$val('max_loans_per_month', 3), ENT_QUOTES, 'UTF-8') ?>" required>
                         </div>
 
                         <div class="settings-field">
@@ -218,7 +134,6 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
                     <div>
                         <h2 id="holiday-title" style="margin:0;">Lịch nghỉ lễ Việt Nam</h2>
-                        <p class="staff-note" style="margin:4px 0 0;">Dùng để trừ ngày nghỉ khi tính hạn giữ sách làm việc và tính hạn trả sách.</p>
                     </div>
                 </div>
 
@@ -283,9 +198,6 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
             <!-- 3. Hàng đợi Email & Tiến trình tự động (Outbox Queue) -->
             <section class="staff-panel" aria-labelledby="email-queue-title">
                 <h2 id="email-queue-title">Hàng đợi Email & Worker tự động</h2>
-                <p class="staff-note">
-                    Hệ thống áp dụng mô hình <strong>Outbox Pattern</strong>: Mọi giao dịch mượn, giữ, trả sách đều xếp hàng email vào bảng <code>lich_su_email</code> để tiến trình chạy ngầm gửi qua SMTP mà không làm trễ hoặc lỗi giao dịch của người dùng.
-                </p>
 
                 <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:12px;margin-bottom:16px;">
                     <div style="background:#f0fdf4;border:1px solid #bbf7d0;padding:12px;border-radius:6px;text-align:center;">
@@ -341,14 +253,12 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
                     </table>
                 </div>
 
-                <p class="staff-note" style="margin-top:12px;">
-                    Lệnh CLI chạy tiến trình nền định kỳ: <code>php bin/circulation_worker.php</code> (có thể cấu hình trong Windows Task Scheduler hoặc Crontab mỗi 5 phút).
-                </p>
             </section>
         </div>
     </main>
 
     <script>
+    const getAdminCsrf = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     // Xử lý lưu cấu hình nghiệp vụ
     document.querySelector('#circulation-settings-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -361,7 +271,7 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
         try {
             const res = await fetch('/api/admin/settings/update', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getAdminCsrf() },
                 body: JSON.stringify(payload)
             });
             const data = await res.json();
@@ -391,7 +301,7 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
         try {
             const res = await fetch('/api/admin/holidays/add', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getAdminCsrf() },
                 body: JSON.stringify({ date, name, type })
             });
             const data = await res.json();
@@ -418,7 +328,7 @@ $val = fn($k, $default) => $allSettings[$k]['parsed_value'] ?? $default;
         try {
             const res = await fetch('/api/admin/holidays/delete', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getAdminCsrf() },
                 body: JSON.stringify({ date })
             });
             const data = await res.json();

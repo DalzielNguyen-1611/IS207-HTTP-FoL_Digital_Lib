@@ -22,7 +22,7 @@ $majors = [
     <link rel="stylesheet" href="/assets/css/70years.css">
     <link rel="stylesheet" href="/assets/css/footer.css">
 </head>
-<body>
+<body class="auth-page">
     <!-- Điều hướng về trang chủ -->
     <header class="auth-header">
         <a href="/" class="direction-link"><svg class="direction-arrow direction-arrow-left" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7"></path></svg> Về trang chủ</a>
@@ -56,9 +56,6 @@ $majors = [
             <p class="auth-eyebrow">DÀNH CHO SINH VIÊN</p>
             <h2 id="register-title">Đăng ký tài khoản</h2>
 
-            <p class="auth-description">
-                Điền thông tin sinh viên của bạn.
-            </p>
 
             <form id="register-form">
                 <!-- Thông tin cá nhân -->

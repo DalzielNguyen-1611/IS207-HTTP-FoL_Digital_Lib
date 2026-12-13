@@ -5,7 +5,6 @@ declare(strict_types=1);
 // Đọc dữ liệu sách và bạn đọc từ CSDL thực tế
 $bookRepo = new \App\Repositories\BookRepository();
 $userRepo = new \App\Repositories\UserRepository();
-$loanRepo = new \App\Repositories\LoanRepository();
 
 $bookData = $bookRepo->getPaginated(1, 100);
 $books = [];
@@ -24,7 +23,6 @@ foreach ($rawStudents as $st) {
 }
 
 $pendingCount = $userRepo->countPendingStudents();
-$counterLoans = $loanRepo->getCounterLoans();
 
 $today = new DateTimeImmutable(
     'today',
@@ -37,6 +35,7 @@ $today = new DateTimeImmutable(
     <!-- Metadata & tài nguyên giao diện -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="<?= htmlspecialchars(\App\Core\Session::getCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
     <title>Mượn / trả tại quầy · Thư viện Khoa Văn học</title>
 
     <!-- Favicon biểu trưng Khoa Văn học -->
@@ -47,87 +46,15 @@ $today = new DateTimeImmutable(
     <link rel="stylesheet" href="/assets/css/base.css">
     <link rel="stylesheet" href="/assets/css/home.css">
     <link rel="stylesheet" href="/assets/css/librarian.css">
-    <link rel="stylesheet" href="/assets/css/counter.css">
+    <link rel="stylesheet" href="/assets/css/counter.css?v=<?= filemtime(__DIR__ . '/../../../public/assets/css/counter.css') ?>">
     <link rel="stylesheet" href="/assets/css/70years.css">
     <link rel="stylesheet" href="/assets/css/footer.css">
 </head>
 <body>
-    <!-- Header: Nhận diện thư viện & điều hướng -->
-    <header class="header">
-        <a class="brand" href="/" title="Về trang chủ Thư viện">
-            <img
-                class="brand-logo"
-                src="/assets/images/logo70.png"
-                alt="Logo Khoa Văn học"
-            >
-
-            <span>
-                <span class="brand-label">USSH · VNU-HANOI</span>
-                <strong>Thư viện Khoa Văn học</strong>
-            </span>
-        </a>
-
-        <nav id="primary-navigation" class="navigation" aria-label="Điều hướng chính">
-            <a href="/">Trang chủ</a>
-
-            <!-- Menu thả xuống: Dịch vụ thư viện -->
-            <div class="nav-dropdown">
-                <button type="button" class="nav-dropdown-trigger" aria-expanded="false" aria-haspopup="true">
-                    <span>Dịch vụ</span>
-                    <svg class="nav-dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg>
-                </button>
-                <div class="nav-dropdown-menu" role="menu">
-                    <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-title">Tra cứu sách</span>
-                    </a>
-                    <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                    </a>
-                </div>
-            </div>
-
-            <?php 
-                $isAuthenticated = \App\Core\Session::isAuthenticated();
-                $navRole = $isAuthenticated ? \App\Core\Session::getRoleCode() : null;
-            ?>
-
-            <?php if ($navRole !== 'ADMIN' && $navRole !== 'LIBRARIAN'): ?>
-                <a href="/about">Giới thiệu</a>
-                <a href="/rules">Nội quy</a>
-                <a href="/feedback">Góp ý</a>
-                <a href="/contact">Liên hệ</a>
-            <?php endif; ?>
-
-            <?php if ($isAuthenticated): ?>
-                <?php if ($navRole === 'ADMIN'): ?>
-                    <a href="/librarian" class="active" aria-current="page">Cán bộ</a>
-                    <a href="/admin/settings">Quản trị</a>
-                <?php elseif ($navRole === 'LIBRARIAN'): ?>
-                    <a href="/librarian" class="active" aria-current="page">Cán bộ</a>
-                <?php else: ?>
-                    <a href="/profile">Cá nhân</a>
-                <?php endif; ?>
-            <?php endif; ?>
-        </nav>
-        <button class="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Mở menu" onclick="const nav=this.closest('header').querySelector('.navigation'); const expanded=this.getAttribute('aria-expanded')==='true'; this.setAttribute('aria-expanded',String(!expanded)); this.setAttribute('aria-label',expanded?'Mở menu':'Đóng menu'); nav.classList.toggle('is-open',!expanded);">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
-        </button>
-
-        <!-- Trạng thái xác thực người dùng / Đăng xuất -->
-        <?php if ($isAuthenticated): ?>
-            <div class="user-nav-group" style="display:inline-flex;align-items:center;gap:10px;">
-                <a href="/logout" class="login-button" style="display:inline-flex;align-items:center;font-size:13px;font-weight:600;padding:8px 14px;color:#dc2626;border-color:#fecaca;background:#fff5f5;text-decoration:none;" title="Đăng xuất khỏi hệ thống">
-                    Đăng xuất
-                </a>
-            </div>
-        <?php else: ?>
-            <a class="login-button" href="/login">
-                Đăng nhập
-            </a>
-        <?php endif; ?>
-    </header>
+    <?php
+    $headerCurrentPath = '/librarian/counter';
+    require __DIR__ . '/../partials/header.php';
+    ?>
 
     <main class="staff-layout">
         <!-- Điều hướng nghiệp vụ cán bộ thư viện -->
@@ -143,11 +70,6 @@ $today = new DateTimeImmutable(
             <a href="/librarian/counter" aria-current="page"><span>Mượn / trả</span></a>
             <a href="/librarian/rooms"><span>Phòng đọc</span></a>
             <a href="/librarian/reports"><span>Báo cáo</span></a>
-            <?php if (\App\Core\Session::getRoleCode() === 'ADMIN'): ?>
-                <span class="staff-menu-label" style="margin-top:16px;">CHUYỂN VAI TRÒ TEST</span>
-                <a href="/admin/settings"><span>Về trang quản trị</span></a>
-                <a href="/profile"><span>Về trang cá nhân (SV)</span></a>
-            <?php endif; ?>
         </nav>
 
         <div class="staff-content">
@@ -155,9 +77,9 @@ $today = new DateTimeImmutable(
             <section class="staff-intro" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
                 <div>
                     <h1>Mượn / trả sách</h1>
-                    <p>Tiếp nhận bạn đọc, xử lý yêu cầu giữ sách trực tuyến và quản lý phiếu mượn thời gian thực.</p>
                 </div>
-                <div style="display:flex;gap:10px;">
+                <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                    <a class="staff-action-button" href="#return-books">Trả sách</a>
                     <button type="button" id="btn-quick-lecturer" class="staff-action-button" style="background:#24445c;color:#fff;border-color:#24445c;font-weight:600;">
                         + Thêm hồ sơ Giảng viên
                     </button>
@@ -305,28 +227,30 @@ $today = new DateTimeImmutable(
                 </form>
             </section>
 
-            <!-- Danh sách phiếu vừa tạo -->
-            <section class="staff-panel" aria-labelledby="counter-loans-title">
-                <h2 id="counter-loans-title">Phiếu mượn trong phiên thử</h2>
-
-                <p class="staff-note" id="counter-empty">
-                    Chưa có phiếu mượn
-                </p>
+            <section class="staff-panel" id="return-books" style="scroll-margin-top:110px" aria-labelledby="counter-loans-title">
+                <h2 id="counter-loans-title">Trả sách</h2>
+                <form id="return-search" class="counter-field">
+                    <label for="return-code">Mã số sinh viên hoặc mã bạn đọc</label>
+                    <div class="return-search-row">
+                        <input type="search" id="return-code" placeholder="Nhập MSSV hoặc mã ND…" maxlength="255" required>
+                        <button class="counter-primary" type="submit">Tra cứu</button>
+                    </div>
+                </form>
+                <div id="borrower-profile" hidden>
+                    <strong id="borrower-name"></strong>
+                    <span id="borrower-info"></span>
+                </div>
+                <p class="staff-note" id="counter-empty" role="status"></p>
 
                 <div
-                    class="staff-table-wrap"
-                    tabindex="0"
                     role="region"
-                    aria-label="Danh sách phiếu mượn mẫu"
+                    id="return-results" hidden aria-label="Các cuốn đang mượn"
                 >
-                    <table class="staff-table" id="counter-loans-table">
+                    <table id="counter-loans-table">
                         <thead>
                             <tr>
-                                <th scope="col">Mã phiếu</th>
-                                <th scope="col">Sinh viên</th>
-                                <th scope="col">Sách</th>
+                                <th scope="col">Sách đang mượn</th>
                                 <th scope="col">Hạn trả</th>
-                                <th scope="col">Trạng thái</th>
                                 <th scope="col">Thao tác</th>
                             </tr>
                         </thead>
@@ -367,7 +291,8 @@ $today = new DateTimeImmutable(
             </div>
 
             <!-- Chi tiết phí phạt nếu có -->
-            <p class="counter-fee" id="return-fee" role="status"></p>
+            <p class="counter-fee" id="return-fee" role="status"
+               data-daily-fine="<?= (int)(new \App\Repositories\SettingsRepository())->get('overdue_fine_per_day', 1000) ?>"></p>
 
             <!-- Xác nhận hoặc hủy thao tác -->
             <div class="counter-actions">
@@ -386,8 +311,7 @@ $today = new DateTimeImmutable(
     </dialog>
 
     <!-- Tương tác tạo phiếu mẫu -->
-    <script>window.__INITIAL_COUNTER_LOANS__ = <?= json_encode($counterLoans, JSON_UNESCAPED_UNICODE) ?>;</script>
-    <script src="/assets/js/counter.js?v=20261205b" defer></script>
+    <script src="/assets/js/loan-desk.js?v=<?= filemtime(__DIR__ . '/../../../public/assets/js/loan-desk.js') ?>" defer></script>
 <?php require __DIR__ . '/../partials/footer.php'; ?>
 </body>
 </html>

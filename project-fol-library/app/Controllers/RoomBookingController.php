@@ -177,15 +177,7 @@ class RoomBookingController
             }
         }
 
-        if (is_string($requestToken) && $requestToken !== '' && Session::validateCsrfToken($requestToken)) {
-            return true;
-        }
-
-        $sessionToken = Session::get('csrf_token');
-        return is_string($sessionToken)
-            && is_string($requestToken)
-            && $sessionToken !== ''
-            && hash_equals($sessionToken, $requestToken);
+        return is_string($requestToken) && $requestToken !== '' && Session::validateCsrfToken($requestToken);
     }
 
     /**

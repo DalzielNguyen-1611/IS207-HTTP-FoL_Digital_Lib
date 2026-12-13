@@ -37,11 +37,7 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Trang cá nhân · Thư viện Khoa Văn học</title>
     <?php
-    $csrfToken = \App\Core\Session::get('csrf_token');
-    if (!is_string($csrfToken) || $csrfToken === '') {
-        $csrfToken = bin2hex(random_bytes(32));
-        \App\Core\Session::set('csrf_token', $csrfToken);
-    }
+    $csrfToken = \App\Core\Session::getCsrfToken();
     ?>
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
@@ -58,72 +54,16 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
     <link rel="stylesheet" href="/assets/css/footer.css">
 </head>
 <body>
-    <!-- Header & Điều hướng -->
-    <header class="header">
-        <a class="brand" href="/">
-            <img
-                class="brand-logo"
-                src="/assets/images/logo70.png"
-                alt="Logo Khoa Văn học"
-            >
-            <span>
-                <span class="brand-label">USSH · VNU-HANOI</span>
-                <strong>Thư viện Khoa Văn học</strong>
-            </span>
-        </a>
-
-        <nav id="primary-navigation" class="navigation" aria-label="Điều hướng chính">
-            <a href="/">Trang chủ</a>
-
-            <!-- Menu thả xuống: Dịch vụ thư viện -->
-            <div class="nav-dropdown">
-                <button type="button" class="nav-dropdown-trigger" aria-expanded="false" aria-haspopup="true">
-                    <span>Dịch vụ</span>
-                    <svg class="nav-dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg>
-                </button>
-                <div class="nav-dropdown-menu" role="menu">
-                    <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-title">Tra cứu sách</span>
-                    </a>
-                    <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                    </a>
-                </div>
-            </div>
-
-            <a href="/about">Giới thiệu</a>
-            <a href="/rules">Nội quy</a>
-            <a href="/feedback">Góp ý</a>
-            <a href="/contact">Liên hệ</a>
-            <a href="/profile" class="active" aria-current="page">Cá nhân</a>
-            <?php $navRole = \App\Core\Session::getRoleCode(); ?>
-            <?php if ($navRole === 'ADMIN'): ?>
-                <a href="/librarian">Cán bộ</a>
-                <a href="/admin/settings">Quản trị</a>
-            <?php elseif ($navRole === 'LIBRARIAN'): ?>
-                <a href="/librarian">Cán bộ</a>
-            <?php endif; ?>
-        </nav>
-        <button class="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Mở menu" onclick="const nav=this.closest('header').querySelector('.navigation'); const expanded=this.getAttribute('aria-expanded')==='true'; this.setAttribute('aria-expanded',String(!expanded)); this.setAttribute('aria-label',expanded?'Mở menu':'Đóng menu'); nav.classList.toggle('is-open',!expanded);">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
-        </button>
-
-        <!-- Trạng thái xác thực & Đăng xuất -->
-        <div class="user-nav-group" style="display:inline-flex;align-items:center;gap:10px;">
-            <a href="/logout" class="login-button" style="display:inline-flex;align-items:center;font-size:13px;font-weight:600;padding:8px 14px;color:#dc2626;border-color:#fecaca;background:#fff5f5;text-decoration:none;" title="Đăng xuất khỏi hệ thống">
-                Đăng xuất
-            </a>
-        </div>
-    </header>
+    <?php
+    $headerCurrentPath = '/profile';
+    require __DIR__ . '/../partials/header.php';
+    ?>
 
     <main class="page">
         <!-- Giới thiệu trang cá nhân -->
         <section class="profile-intro">
 
             <h1>Trang cá nhân</h1>
-            <p>Quản lý hồ sơ và theo dõi hoạt động tại thư viện</p>
         </section>
 
         <div class="profile-layout">
@@ -211,9 +151,6 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                         <p id="profile-feedback" role="status"></p>
                     </form>
 
-                    <p class="preview-note">
-                        Hồ sơ mẫu. Thay đổi chưa được lưu và sẽ mất khi tải lại trang. Hãy dùng thông tin giả để trải nghiệm
-                    </p>
                 </section>
 
                 <!-- Sách đang giữ (Yêu cầu giữ sách trực tuyến) -->
@@ -224,9 +161,6 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                     hidden
                 >
                     <h2 id="holds-title">Sách đang giữ</h2>
-                    <p class="preview-note">
-                        Danh sách tài liệu bạn đã đăng ký giữ trực tuyến. Vui lòng đến Thư viện Khoa Văn học nhận sách trước thời hạn quy định.
-                    </p>
 
                     <?php if (empty($activeHolds)): ?>
                         <p class="profile-empty">Bạn hiện không có yêu cầu giữ sách nào.</p>
@@ -298,9 +232,6 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                 >
                     <h2 id="loans-title">Sách mượn</h2>
    
-                    <p class="preview-note">
-                        Danh sách các tài liệu đang mượn và lịch sử hoàn trả thực tế kết nối hệ thống Quầy mượn trả Thư viện FoL.
-                    </p>
 
                     <?php foreach ($loanGroups as $groupIndex => $group): ?>
                         <!-- Một nhóm phiếu mượn -->
@@ -411,11 +342,6 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                 >
                     <h2 id="favorites-title">Sách yêu thích</h2>
 
-                    <p class="preview-note">
-                        Danh sách mẫu chỉ lưu trên trình duyệt này,
-                        chưa gắn với tài khoản hoặc đồng bộ sang thiết bị khác.
-                    </p>
-
                     <!-- Thông báo kết quả cập nhật -->
                     <p id="favorites-feedback" role="status"></p>
 
@@ -452,10 +378,6 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
                 >
                     <h2 id="bookings-title">Lịch phòng đọc</h2>
 
-                    <p class="preview-note">
-                        Lịch đặt của tài khoản. Có thể hủy khi còn ít nhất 24 giờ trước ca đọc.
-                    </p>
-
                     <!-- Thông báo thao tác -->
                     <p id="bookings-feedback" role="status"></p>
 
@@ -478,7 +400,7 @@ $favoriteCatalog = $loanRepo->getUserFavorites($userId);
     <script src="/assets/js/profile.js" defer></script>
 
     <!-- Quản lý phòng đọc -->
-    <script src="/assets/js/profile-bookings.js" defer></script>
+    <script src="/assets/js/profile-bookings.js?v=<?= filemtime(__DIR__ . '/../../../public/assets/js/profile-bookings.js') ?>" defer></script>
 <?php require __DIR__ . '/../partials/footer.php'; ?>
 </body>
 </html>

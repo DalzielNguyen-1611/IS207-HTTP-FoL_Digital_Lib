@@ -103,6 +103,13 @@ try {
     echo " - [Lỗi] Gọi sp_cap_nhat_sinh_vien_het_han: " . $e->getMessage() . PHP_EOL;
 }
 
+try {
+    $reminders = Database::transactionWithRetry(fn() => $loanRepo->queueDueReminders());
+    echo " - Thư nhắc trả sách đã xếp hàng: {$reminders}" . PHP_EOL;
+} catch (Throwable $e) {
+    echo " - [Lỗi] Nhắc trả sách: " . $e->getMessage() . PHP_EOL;
+}
+
 // 4. Xử lý hàng đợi email tự động
 try {
     $queueResult = $emailService->processQueue(30);

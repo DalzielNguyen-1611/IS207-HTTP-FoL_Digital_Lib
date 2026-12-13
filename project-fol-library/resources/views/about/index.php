@@ -73,75 +73,10 @@ $milestones = [
     </style>
 </head>
 <body>
-    <!-- Header: Nhận diện thư viện & điều hướng -->
-    <header class="header">
-        <a class="brand" href="/">
-            <img class="brand-logo" src="/assets/images/logo70.png" alt="Logo Khoa Văn học">
-            <span>
-                <span class="brand-label">USSH · VNU-HANOI</span>
-                <strong>Thư viện Khoa Văn học</strong>
-            </span>
-        </a>
-
-        <nav id="primary-navigation" class="navigation" aria-label="Điều hướng chính">
-            <a href="/">Trang chủ</a>
-
-            <!-- Menu thả xuống: Dịch vụ thư viện -->
-            <div class="nav-dropdown">
-                <button type="button" class="nav-dropdown-trigger" aria-expanded="false" aria-haspopup="true">
-                    <span>Dịch vụ</span>
-                    <svg class="nav-dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg>
-                </button>
-                <div class="nav-dropdown-menu" role="menu">
-                    <a href="/books" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-title">Tra cứu sách</span>
-                    </a>
-                    <a href="/reading-room" class="nav-dropdown-item" role="menuitem">
-                        <span class="nav-dropdown-title">Phòng đọc & Chỗ ngồi</span>
-                    </a>
-                </div>
-            </div>
-
-            <?php 
-                $isAuthenticated = \App\Core\Session::isAuthenticated();
-                $navRole = $isAuthenticated ? \App\Core\Session::getRoleCode() : null;
-            ?>
-
-            <?php if ($navRole !== 'ADMIN' && $navRole !== 'LIBRARIAN'): ?>
-                <a href="/about" class="active" aria-current="page">Giới thiệu</a>
-                <a href="/rules">Nội quy</a>
-                <a href="/feedback">Góp ý</a>
-                <a href="/contact">Liên hệ</a>
-            <?php endif; ?>
-
-            <?php if ($isAuthenticated): ?>
-                <?php if ($navRole === 'ADMIN'): ?>
-                    <a href="/librarian">Cán bộ</a>
-                    <a href="/admin/settings">Quản trị</a>
-                <?php elseif ($navRole === 'LIBRARIAN'): ?>
-                    <a href="/librarian">Cán bộ</a>
-                <?php else: ?>
-                    <a href="/profile">Cá nhân</a>
-                <?php endif; ?>
-            <?php endif; ?>
-        </nav>
-        <button class="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Mở menu" onclick="const nav=this.closest('header').querySelector('.navigation'); const expanded=this.getAttribute('aria-expanded')==='true'; this.setAttribute('aria-expanded',String(!expanded)); this.setAttribute('aria-label',expanded?'Mở menu':'Đóng menu'); nav.classList.toggle('is-open',!expanded);">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
-        </button>
-
-        <!-- Trạng thái xác thực người dùng / Đăng nhập -->
-        <?php if ($isAuthenticated): ?>
-            <div class="user-nav-group" style="display:inline-flex;align-items:center;gap:10px;">
-                <a href="/logout" class="login-button" style="display:inline-flex;align-items:center;font-size:13px;font-weight:600;padding:8px 14px;color:#dc2626;border-color:#fecaca;background:#fff5f5;text-decoration:none;" title="Đăng xuất khỏi hệ thống">
-                    Đăng xuất
-                </a>
-            </div>
-        <?php else: ?>
-            <a class="login-button" href="/login">Đăng nhập</a>
-        <?php endif; ?>
-    </header>
+    <?php
+    $headerCurrentPath = '/about';
+    require __DIR__ . '/../partials/header.php';
+    ?>
 
     <!-- Nội dung chính: Trang Giới thiệu -->
     <main class="page">
@@ -149,9 +84,6 @@ $milestones = [
         <section class="hero" style="margin-bottom: 40px; background: linear-gradient(135deg, #e8f2f8 0%, #f4f8fb 100%);">
             <div class="hero-content">
                 <h1 style="margin: 16px 0;">Thư viện <span>Khoa Văn học</span></h1>
-                <p style="font-size: 15px; color: #486581; line-height: 1.8;">
-                    Nơi lưu giữ hồn cốt văn hóa, tinh hoa học thuật và những trang sách vàng của các thế hệ học giả, giảng viên và sinh viên Khoa Văn học suốt 70 năm xây dựng và phát triển.
-                </p>
                 <div class="about-hero-actions" style="display: flex; gap: 12px; margin-top: 24px;">
                     <a href="/books" class="login-button">Khám phá kho sách</a>
                     <a href="/rules" class="login-button" style="font-weight:600;">Xem nội quy thư viện</a>

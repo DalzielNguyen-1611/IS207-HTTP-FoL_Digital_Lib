@@ -24,7 +24,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const returnFee = document.querySelector('#return-fee')
   const cancelReturn = document.querySelector('#cancel-return')
   const copyInput = document.querySelector('#counter-copy')
-  const bookSelect = document.querySelector('#counter-book')
   if (bookSelect && copyInput) {
     const syncCopyOptions = () => {
       const bookId = bookSelect.value
@@ -46,19 +45,66 @@ document.addEventListener('DOMContentLoaded', () => {
     syncCopyOptions()
   }
 
-  let currentLoans = []
+  const returnCode = document.querySelector('#return-code')
+  const borrowerProfile = document.querySelector('#borrower-profile')
+  const returnResults = document.querySelector('#return-results')
+  let lookupRequest
+  let selectedCode = ''
+
+  function clearBorrower() {
+    lookupRequest?.abort()
+    selectedCode = ''
+    borrowerProfile.hidden = true
+    returnResults.hidden = true
+    counterRows.replaceChildren()
+    counterEmpty.textContent = ''
+  }
+
+  async function lookupBorrower(code) {
+    clearBorrower()
+    if (!code) return
+    lookupRequest = new AbortController()
+    const { signal } = lookupRequest
+    counterEmpty.textContent = 'Đang tra cứu…'
+    try {
+      const response = await fetch('/api/librarian/counter/data?borrower=' + encodeURIComponent(code), {
+        signal, cache: 'no-store'
+      })
+      const data = await response.json()
+      if (signal.aborted) return
+      if (!response.ok || !data.success) throw new Error()
+      if (!data.borrower) {
+        counterEmpty.textContent = 'Không tìm thấy bạn đọc. Vui lòng kiểm tra lại mã.'
+        return
+      }
+      selectedCode = code
+      document.querySelector('#borrower-name').textContent = data.borrower.name
+      document.querySelector('#borrower-info').textContent = [data.borrower.code, data.borrower.email].filter(Boolean).join(' · ')
+      borrowerProfile.hidden = false
+      counterEmpty.textContent = data.loans.length ? `Đang mượn ${data.loans.length} cuốn` : 'Bạn đọc hiện không mượn sách.'
+      renderLoansTable(data.loans)
+      returnResults.hidden = !data.loans.length
+    } catch (error) {
+      if (!signal.aborted) counterEmpty.textContent = 'Không thể tra cứu. Vui lòng thử lại.'
+    }
+  }
+
+  returnCode.addEventListener('input', clearBorrower)
+  document.querySelector('#return-search').addEventListener('submit', event => {
+    event.preventDefault()
+    lookupBorrower(returnCode.value.trim())
+  })
   let currentHolds = []
 
   // 1. Tải dữ liệu quầy từ máy chủ
   async function loadCounterData() {
     try {
-      const res = await fetch('/api/librarian/counter/data')
+      if (selectedCode) await lookupBorrower(selectedCode)
+      const res = await fetch('/api/librarian/counter/data?holds_only=1')
       const data = await res.json()
       if (data.success) {
-        currentLoans = data.loans || []
         currentHolds = data.holds || []
         renderHoldsTable()
-        renderLoansTable()
       } else if (holdsBody) {
         holdsBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#dc2626;padding:18px;">${data.message || 'Không thể tải danh sách giữ sách.'}</td></tr>`
       }
@@ -110,12 +156,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 3. Hiển thị bảng Phiếu mượn đang xử lý
-  function renderLoansTable() {
-    if (!counterRows) return
+  function renderLoansTable(currentLoans) {
     counterRows.replaceChildren()
-    if (counterEmpty) {
-      counterEmpty.hidden = currentLoans.length !== 0
-    }
 
     currentLoans.forEach((loan) => {
       const tr = document.createElement('tr')
@@ -124,17 +166,23 @@ document.addEventListener('DOMContentLoaded', () => {
       const statusText = isOverdue ? `Quá hạn ${loan.overdue_days} ngày` : (loan.trang_thai === 'DangMuon' ? 'Đang mượn' : loan.trang_thai)
 
       tr.innerHTML = `
-        <th scope="row">${escapeHtml(loan.ma_phieu)}</th>
-        <td>${escapeHtml(loan.student_code)} · ${escapeHtml(loan.student_name)}</td>
-        <td><strong>${escapeHtml(loan.book_title)}</strong><div style="font-size:11px;color:#64748b;">Mã cuốn: ${escapeHtml(loan.book_copy)}</div></td>
-        <td>${formatDate(loan.han_tra)}</td>
-        <td><span class="loan-status ${statusClass}">${statusText}</span></td>
-        <td style="text-align:center;">
-          <div class="staff-book-actions" style="display:inline-flex;gap:6px;">
+        <th scope="row">
+          ${escapeHtml(loan.book_title)}
+          <div class="loan-identifiers">
+            <span>Cuốn ${escapeHtml(loan.book_copy)}</span>
+            <span>Phiếu ${escapeHtml(loan.ma_phieu)}</span>
+          </div>
+        </th>
+        <td class="loan-deadline">
+          <span><span class="mobile-due-label">Hạn trả </span>${formatDate(loan.han_tra)}</span>
+          <span class="loan-status ${statusClass}">${statusText}</span>
+        </td>
+        <td>
+          <div class="return-actions">
             <button type="button" class="btn-return-book staff-action-button" data-detail-id="${loan.detail_id}" data-title="${escapeHtml(loan.book_title)}" data-copy="${escapeHtml(loan.book_copy)}" data-student="${escapeHtml(loan.student_code)}" data-overdue="${loan.overdue_days}" style="cursor:pointer;">
               Trả sách
             </button>
-            <button type="button" class="btn-recall-book staff-action-button" data-detail-id="${loan.detail_id}" data-title="${escapeHtml(loan.book_title)}" title="Thu hồi sách ưu tiên cho Giảng viên" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;cursor:pointer;font-size:11px;">
+            <button type="button" class="btn-recall-book staff-action-button" data-detail-id="${loan.detail_id}" data-title="${escapeHtml(loan.book_title)}" title="Thu hồi sách ưu tiên cho Giảng viên">
               Thu hồi (GV)
             </button>
           </div>
@@ -158,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch('/api/librarian/counter/create-from-hold', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' },
         body: JSON.stringify({ reservation_id: holdId }),
       })
       const data = await res.json()
@@ -198,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch('/api/librarian/counter/create-loan', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' },
         body: JSON.stringify({
           student_code: studentCode,
           copy_id: (copyInput && copyInput.value) ? copyInput.value : bookId,
@@ -241,11 +289,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (returnCondition) returnCondition.value = 'SanSang'
     if (returnReasonField) returnReasonField.hidden = true
-    if (returnReason) returnReason.value = ''
+    if (returnReason) {
+      returnReason.value = ''
+      returnReason.required = false
+    }
 
     if (returnFee) {
       if (overdueDays > 0) {
-        const fine = overdueDays * 1000
+        const fine = overdueDays * Number(returnFee.dataset.dailyFine)
         returnFee.innerHTML = `<span style="color:#b91c1c;font-weight:600;">Quá hạn ${overdueDays} ngày · Tiền phạt: ${fine.toLocaleString('vi-VN')} VNĐ</span>`
       } else {
         returnFee.textContent = 'Trả đúng hạn · Không có phí quá hạn.'
@@ -287,7 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch('/api/librarian/counter/return-book', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' },
         body: JSON.stringify({ detail_id: detailId, condition, reason }),
       })
       const data = await res.json()
@@ -327,7 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch('/api/librarian/counter/recall-loan', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' },
         body: JSON.stringify({ detail_id: detailId, reason: reason.trim() }),
       })
       const data = await res.json()
@@ -355,7 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch('/api/librarian/counter/create-lecturer', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' },
         body: JSON.stringify({ full_name: fullName.trim(), phone: phone?.trim() || null, email: email?.trim() || null }),
       })
       const data = await res.json()

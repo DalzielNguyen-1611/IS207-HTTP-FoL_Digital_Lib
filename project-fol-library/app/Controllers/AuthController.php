@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Core\Session;
 use App\Repositories\UserRepository;
 use App\Services\AuditService;
+use App\Services\EmailNotificationService;
 use App\Services\GoogleAuthService;
 use App\Validators\AuthValidator;
 use DomainException;
@@ -78,9 +79,9 @@ class AuthController
             description: 'Đăng nhập thành công với vai trò ' . ($user['ma_vai_tro'] ?? '')
         );
 
-        // Xác định đường dẫn điều hướng theo vai trò (hoặc redirect an toàn nếu có)
-        $requestedRedirect = trim((string)($input['redirect'] ?? ''));
-        if ($requestedRedirect !== '' && str_starts_with($requestedRedirect, '/') && !str_starts_with($requestedRedirect, '//')) {
+        // Xác định đường dẫn điều hướng theo vai trò (hoặc redirect an toàn nếu có) (FOL-10)
+        $requestedRedirect = trim((string)($data['redirect'] ?? ''));
+        if ($this->isSafeInternalRedirect($requestedRedirect)) {
             $redirectUrl = $requestedRedirect;
         } else {
             $redirectUrl = match ($user['ma_vai_tro'] ?? '') {
@@ -114,12 +115,14 @@ class AuthController
             exit;
         }
 
-        // Tạo mã CSRF state ngẫu nhiên cho mỗi phiên đăng nhập
+        // Tạo mã CSRF state và OIDC nonce ngẫu nhiên cho mỗi phiên đăng nhập (FOL-08)
         $state = bin2hex(random_bytes(32));
+        $nonce = bin2hex(random_bytes(32));
         $_SESSION['google_oauth_state'] = $state;
+        $_SESSION['google_oauth_nonce'] = $nonce;
         Session::writeClose();
 
-        $authUrl = $this->googleAuthService->createAuthUrl($state);
+        $authUrl = $this->googleAuthService->createAuthUrl($state, $nonce);
         header("Location: {$authUrl}");
         exit;
     }
@@ -131,10 +134,11 @@ class AuthController
     {
         $expectedState = (string)($_SESSION['google_oauth_state'] ?? '');
         $receivedState = (string)($_GET['state'] ?? '');
-        unset($_SESSION['google_oauth_state']);
+        $expectedNonce = (string)($_SESSION['google_oauth_nonce'] ?? '');
+        unset($_SESSION['google_oauth_state'], $_SESSION['google_oauth_nonce']);
 
-        // 1. Chống tấn công giả mạo yêu cầu (CSRF Protection)
-        if ($expectedState === '' || $receivedState === '' || !hash_equals($expectedState, $receivedState)) {
+        // 1. Chống tấn công giả mạo yêu cầu (CSRF Protection & OIDC Nonce)
+        if ($expectedState === '' || $receivedState === '' || !hash_equals($expectedState, $receivedState) || $expectedNonce === '') {
             header('Location: /login?error=' . urlencode('Yêu cầu xác thực không hợp lệ hoặc đã hết hạn (CSRF error). Vui lòng thử lại.'));
             exit;
         }
@@ -146,8 +150,8 @@ class AuthController
         }
 
         try {
-            // 3. Trao đổi authorization code và xác minh token từ Google
-            $payload = $this->googleAuthService->exchangeAndVerify((string)$_GET['code']);
+            // 3. Trao đổi authorization code và xác minh ID Token + nonce từ Google
+            $payload = $this->googleAuthService->exchangeAndVerify((string)$_GET['code'], $expectedNonce);
             $email = $payload['email'];
             $googleSub = $payload['sub'];
 
@@ -182,6 +186,13 @@ class AuthController
                 $targetRole = $isAdmin ? 1 : 3;
                 $newId = $this->userRepo->createFromGoogle($payload, $targetRole);
                 $user = $this->userRepo->findById($newId);
+                if (!$isAdmin) {
+                    try {
+                        (new EmailNotificationService())->processQueue(5);
+                    } catch (Throwable) {
+                        error_log('[AuthController] Không thể xử lý hàng đợi email sau khi tạo tài khoản.');
+                    }
+                }
             } else {
                 // Nếu được cấu hình là Admin nhưng DB chưa cập nhật thì đồng bộ vai trò ADMIN
                 if ($isAdmin && (int)$user['id_vai_tro'] !== 1) {
@@ -259,5 +270,27 @@ class AuthController
         Session::destroy();
         header('Location: /login');
         exit;
+    }
+
+    /**
+     * Kiểm tra đường dẫn redirect nội bộ an toàn (chống Open Redirect)
+     */
+    private function isSafeInternalRedirect(string $target): bool
+    {
+        if ($target === '' || preg_match('/[\r\n\0]/', $target)) {
+            return false;
+        }
+        if (!str_starts_with($target, '/') || str_starts_with($target, '//') || str_starts_with($target, '/\\')) {
+            return false;
+        }
+        $parsed = parse_url($target);
+        if ($parsed === false || isset($parsed['scheme']) || isset($parsed['host'])) {
+            return false;
+        }
+        $path = (string)($parsed['path'] ?? '/');
+        if ($path === '/login' || $path === '/register' || $path === '/logout' || str_starts_with($path, '/auth/')) {
+            return false;
+        }
+        return true;
     }
 }

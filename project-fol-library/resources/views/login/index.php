@@ -135,7 +135,7 @@ if (!empty($error)) {
     </style>
     <link rel="stylesheet" href="/assets/css/footer.css">
 </head>
-<body>
+<body class="auth-page">
     <!-- Điều hướng về trang chủ -->
     <header class="auth-header">
         <a href="/" class="direction-link"><svg class="direction-arrow direction-arrow-left" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7"></path></svg> Về trang chủ</a>
@@ -169,9 +169,6 @@ if (!empty($error)) {
             <p class="auth-eyebrow">CHÀO MỪNG BẠN TRỞ LẠI</p>
             <h2 id="login-title">Đăng nhập</h2>
 
-            <p class="auth-description">
-                Sử dụng tài khoản thư viện của bạn
-            </p>
 
             <?php if (!empty($error) && !$isDomainError): ?>
                 <div class="auth-alert-compact auth-alert-error" role="alert">

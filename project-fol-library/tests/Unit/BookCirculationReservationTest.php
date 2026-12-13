@@ -308,6 +308,22 @@ class BookCirculationReservationTest
         if ($holdStatus !== 'DaNhan') {
             throw new \RuntimeException("Trạng thái yêu cầu phải là DaNhan, hiện tại: {$holdStatus}");
         }
+
+        $stmt = $this->db->prepare(
+            "SELECT e.noi_dung_html FROM lich_su_email e
+             JOIN tai_khoan tk ON tk.email = e.email_nguoi_nhan
+             WHERE tk.id_tai_khoan = ? AND e.loai_email = 'XacNhanMuonSach' AND e.id_tham_chieu = ?"
+        );
+        $stmt->execute([$uid, $loanRes['loan_id']]);
+        $messages = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        if (count($messages) !== 1) {
+            throw new \RuntimeException('Độc giả phải nhận đúng một email xác nhận mượn.');
+        }
+        foreach ([$loanRes['code'], $res['copy_id'], $res['book_title'], date('d/m/Y', strtotime($loanRes['due_date']))] as $value) {
+            if (!str_contains($messages[0], htmlspecialchars($value, ENT_QUOTES, 'UTF-8'))) {
+                throw new \RuntimeException('Email thiếu thông tin phiếu mượn hoặc hạn trả.');
+            }
+        }
     }
 
     // 8. Mượn trực tiếp không cần đăng ký trước
@@ -331,9 +347,9 @@ class BookCirculationReservationTest
         $book3 = $this->createTestBookWithCopies('Tác phẩm 09-C', 1);
         $book4 = $this->createTestBookWithCopies('Tác phẩm 09-D', 1);
 
-        $this->loanRepo->createLoan($uid, $book1['copies'][0], 30);
-        $this->loanRepo->createLoan($uid, $book2['copies'][0], 30);
-        $this->loanRepo->createLoan($uid, $book3['copies'][0], 30);
+        $first = $this->loanRepo->createLoan($uid, $book1['copies'][0], 30);
+        $second = $this->loanRepo->createLoan($uid, $book2['copies'][0], 30);
+        $third = $this->loanRepo->createLoan($uid, $book3['copies'][0], 30);
 
         // Lần thứ 4 phải bị chặn vì đã đạt tối đa 3 cuốn
         try {
@@ -342,6 +358,23 @@ class BookCirculationReservationTest
         } catch (DomainException $e) {
             // Đạt yêu cầu
         }
+
+        $staff = $this->getValidStaffId();
+        $this->loanRepo->returnBook($first['detail_id'], $staff);
+        $hold = $this->reservationRepo->createReservation($uid, $book4['book_id']);
+        try {
+            $this->loanRepo->createLoan($uid, $book1['copies'][0], 30);
+            throw new \RuntimeException('Hai cuốn đang mượn và một cuốn giữ đã đủ hạn mức.');
+        } catch (DomainException $e) {
+            if (!str_contains($e->getMessage(), 'giới hạn')) {
+                throw $e;
+            }
+        }
+        $fourth = $this->loanRepo->createLoanFromReservation($hold['reservation_id'], $staff);
+        foreach ([$second, $third, $fourth] as $loan) {
+            $this->loanRepo->returnBook($loan['detail_id'], $staff);
+        }
+        $this->reservationRepo->createReservation($uid, $book1['book_id']);
     }
 
     // 10. Mượn khi có sách quá hạn (Overdue block)
@@ -385,6 +418,25 @@ class BookCirculationReservationTest
         if ($returnRes['fine_amount'] !== 3000) {
             throw new \RuntimeException("Tiền phạt phải là 3000đ (1000đ/ngày), thực tế là: {$returnRes['fine_amount']}");
         }
+        $this->checkReturnReceipt($uid, $loan, '3.000 VNĐ (3 ngày quá hạn)');
+    }
+
+    private function checkReturnReceipt(int $userId, array $loan, string $fee): void
+    {
+        $stmt = $this->db->prepare(
+            "SELECT e.noi_dung_text FROM lich_su_email e
+             JOIN tai_khoan tk ON tk.email = e.email_nguoi_nhan
+             WHERE tk.id_tai_khoan = ? AND e.loai_email = 'XacNhanTraSach' AND e.id_tham_chieu = ?"
+        );
+        $stmt->execute([$userId, $loan['detail_id']]);
+        $messages = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        if (count($messages) !== 1 || !str_contains($messages[0], $loan['code'])
+            || !str_contains($messages[0], $loan['copy_id']) || !str_contains($messages[0], $fee)) {
+            throw new \RuntimeException('Email trả sách thiếu hoặc sai thông tin phiếu và phí quá hạn.');
+        }
+        if ($this->loanRepo->getCounterLoans(null, $userId) !== []) {
+            throw new \RuntimeException('Cuốn đã trả vẫn xuất hiện khi tra cứu.');
+        }
     }
 
     // 12. Trả sách mất / hỏng (kèm lý do bắt buộc, không đưa về SanSang)
@@ -415,6 +467,7 @@ class BookCirculationReservationTest
         if ($copyStatus !== 'Hong') {
             throw new \RuntimeException("Trạng thái cuốn sách phải là Hong, thực tế: {$copyStatus}");
         }
+        $this->checkReturnReceipt($uid, $loan, 'Phí quá hạn: 0 VNĐ');
     }
 
     // 13. Gia hạn thành công (+3 đến +5 ngày)

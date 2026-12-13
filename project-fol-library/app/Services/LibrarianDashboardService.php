@@ -35,27 +35,24 @@ class LibrarianDashboardService
             [
                 'label' => 'Thẻ chờ duyệt',
                 'value' => number_format($rawStats['pending_count']),
-                'note' => $rawStats['pending_count'] > 0 ? 'Cần kiểm tra và kích hoạt' : 'Đã duyệt toàn bộ bạn đọc',
+                'note' => $rawStats['pending_count'] > 0 ? 'Cần kiểm tra và kích hoạt' : '',
             ],
             [
                 'label' => 'Sách đang mượn',
                 'value' => number_format($rawStats['borrowed_count']),
-                'note' => 'Tổng cuốn sách đang phục vụ mượn',
             ],
             [
                 'label' => 'Sách quá hạn',
                 'value' => number_format($rawStats['overdue_count']),
-                'note' => $rawStats['overdue_count'] > 0 ? 'Cần gửi nhắc nhở / xử lý' : 'Hiện không có sách quá hạn',
+                'note' => $rawStats['overdue_count'] > 0 ? 'Cần gửi nhắc nhở / xử lý' : '',
             ],
             [
                 'label' => 'Lượt đặt phòng hôm nay',
                 'value' => number_format($rawStats['booking_today_count']),
-                'note' => 'Đã đăng ký trong các ca đọc',
             ],
             [
                 'label' => 'Kho lưu trữ',
                 'value' => number_format($rawStats['total_titles']) . ' đầu sách',
-                'note' => number_format($rawStats['total_copies']) . ' bản sách vật lý',
             ],
         ];
 

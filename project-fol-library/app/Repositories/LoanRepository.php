@@ -18,6 +18,60 @@ use Throwable;
  */
 class LoanRepository
 {
+    public function queueDueReminders(): int
+    {
+        $stmt = $this->db->query(
+            "SELECT ct.id, ct.id_cuon_sach, ct.han_tra, DATEDIFF(ct.han_tra, CURDATE()) AS days_left,
+                    pm.ma_phieu, ds.tieu_de, tk.email, hs.ho_ten
+             FROM chi_tiet_muon ct
+             JOIN phieu_muon pm ON pm.id = ct.id_phieu_muon
+             JOIN cuon_sach cs ON cs.id_cuon_sach = ct.id_cuon_sach
+             JOIN dau_sach ds ON ds.id_dau_sach = cs.id_dau_sach
+             JOIN tai_khoan tk ON tk.id_tai_khoan = pm.id_nguoi_dung
+             LEFT JOIN ho_so_nguoi_dung hs ON hs.id_tai_khoan = tk.id_tai_khoan
+             WHERE ct.trang_thai = 'DangMuon' AND tk.email <> ''
+               AND ct.han_tra BETWEEN CURDATE() + INTERVAL 1 DAY AND CURDATE() + INTERVAL 3 DAY
+               AND NOT EXISTS (SELECT 1 FROM lich_su_email e WHERE e.id_tham_chieu = ct.id
+                   AND e.loai_email = CONCAT('NhacTraSach-', ct.han_tra))
+             FOR UPDATE"
+        );
+        $count = 0;
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $title = htmlspecialchars($row['tieu_de'], ENT_QUOTES, 'UTF-8');
+            $copy = htmlspecialchars($row['id_cuon_sach'], ENT_QUOTES, 'UTF-8');
+            $code = htmlspecialchars($row['ma_phieu'], ENT_QUOTES, 'UTF-8');
+            $due = date('d/m/Y', strtotime($row['han_tra']));
+            $queued = $this->emailService->queueLibraryEmail(
+                $row['email'], $row['ho_ten'], "Nhắc lịch trả sách: {$row['tieu_de']}",
+                "<p>Hy vọng bạn đã có những trải nghiệm thú vị cùng cuốn sách <strong>{$title}</strong>. Thư viện gửi lời nhắc nhẹ rằng cuốn sách bạn đang mượn chỉ còn <strong>{$row['days_left']} ngày</strong> nữa là đến hạn hoàn trả:</p>
+                <ul>
+                    <li><strong>Mã phiếu:</strong> {$code}</li>
+                    <li><strong>Tác phẩm:</strong> {$title}</li>
+                    <li><strong>Mã cuốn sách:</strong> {$copy}</li>
+                    <li><strong>Hạn trả sách: {$due}</strong></li>
+                </ul>
+                <p>Bạn vui lòng sắp xếp thời gian mang sách đến <strong>Quầy mượn trả – Thư viện Khoa Văn học</strong> đúng hạn để tránh phát sinh phí quá hạn và giúp các bạn sinh viên khác sớm có cơ hội tiếp cận tài liệu này nhé. <em>(Nếu bạn đã hoàn trả sách trước khi nhận được thông báo này, vui lòng bỏ qua email.)</em></p>
+                <p>Cảm ơn bạn đã đồng hành cùng thư viện!</p>",
+                'NhacTraSach-' . $row['han_tra'], (int)$row['id']
+            );
+            if ($queued) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    public function getActiveHoldsCount(int $userId, ?string $receivingCopy = null): int
+    {
+        $stmt = $this->db->prepare(
+            "SELECT COUNT(*) FROM yeu_cau_giu_sach
+             WHERE id_nguoi_dung = ? AND trang_thai = 'ChoNhan' AND thoi_gian_het_han > NOW()
+               AND (? IS NULL OR id_cuon_sach <> ?)"
+        );
+        $stmt->execute([$userId, $receivingCopy, $receivingCopy]);
+        return (int)$stmt->fetchColumn();
+    }
+
     private PDO $db;
     private SettingsRepository $settingsRepo;
     private WorkdayService $workdayService;
@@ -187,12 +241,17 @@ class LoanRepository
     /**
      * Lấy danh sách phiếu mượn chờ xử lý cho Quầy mượn trả (/librarian/counter)
      */
-    public function getCounterLoans(?string $searchMSSV = null): array
+    public function getCounterLoans(?string $searchMSSV = null, ?int $borrowerId = null): array
     {
         $where = "WHERE pm.`trang_thai` IN ('ChoDuyet', 'DaDuyet')";
         $params = [];
 
-        if (!empty($searchMSSV)) {
+        $limit = 'LIMIT 50';
+        if ($borrowerId !== null) {
+            $where .= " AND pm.id_nguoi_dung = :borrower AND ctm.trang_thai = 'DangMuon'";
+            $params[':borrower'] = $borrowerId;
+            $limit = '';
+        } elseif (!empty($searchMSSV)) {
             $where .= " AND (hs.`mssv` = :mssv OR tk.`email` LIKE :email_like OR hs.`ho_ten` LIKE :name_like)";
             $params[':mssv'] = trim($searchMSSV);
             $params[':email_like'] = '%' . trim($searchMSSV) . '%';
@@ -225,11 +284,24 @@ class LoanRepository
                 INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
                 {$where}
                 ORDER BY pm.`ngay_dang_ky` DESC
-                LIMIT 50";
+                {$limit}";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    public function findCounterBorrower(string $code): ?array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT tk.id_tai_khoan AS id, tk.email, COALESCE(hs.ho_ten, tk.email) AS name,
+                    COALESCE(hs.mssv, CONCAT('ND', tk.id_tai_khoan)) AS code
+             FROM tai_khoan tk LEFT JOIN ho_so_nguoi_dung hs ON hs.id_tai_khoan = tk.id_tai_khoan
+             WHERE hs.mssv = :code OR (hs.mssv IS NULL AND CONCAT('ND', tk.id_tai_khoan) = :fallback)
+             ORDER BY hs.mssv IS NULL LIMIT 1"
+        );
+        $stmt->execute([':code' => $code, ':fallback' => $code]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
     /**
@@ -338,7 +410,8 @@ class LoanRepository
         string $copyId,
         int $durationDays = 30,
         ?int $librarianId = null,
-        ?string $manualDueDate = null
+        ?string $manualDueDate = null,
+        bool $fromReservation = false
     ): array {
         $ownsTx = !$this->db->inTransaction();
         if ($ownsTx) {
@@ -352,7 +425,7 @@ class LoanRepository
                         hs.`ho_ten`, hs.`mssv`, hs.`trang_thai_hoc`, hs.`ngay_het_han_hoc`, hs.`ngay_nhap_hoc`
                  FROM `tai_khoan` tk
                  LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
-                 WHERE tk.`id_tai_khoan` = :id"
+                 WHERE tk.`id_tai_khoan` = :id FOR UPDATE"
             );
             $userStmt->execute([':id' => $userId]);
             $user = $userStmt->fetch(PDO::FETCH_ASSOC);
@@ -378,8 +451,10 @@ class LoanRepository
             $isLecturer = ((int)$user['id_vai_tro'] === 4);
             $maxLoans = $isLecturer ? 10 : (int)$this->settingsRepo->get('max_concurrent_loans', 3);
 
-            if ($this->getActiveLoansCount($userId) >= $maxLoans) {
-                throw new DomainException("Độc giả đã mượn tối đa {$maxLoans} cuốn sách theo quy định.");
+            $activeLoans = $this->getActiveLoansCount($userId);
+            $holds = $this->getActiveHoldsCount($userId, $fromReservation ? $copyId : null);
+            if ($activeLoans + $holds >= $maxLoans) {
+                throw new DomainException("Độc giả đã đạt giới hạn {$maxLoans} cuốn đang mượn và giữ cùng lúc.");
             }
 
             // 3. Kiểm tra sách quá hạn
@@ -513,6 +588,25 @@ class LoanRepository
                 '/profile'
             );
 
+            if (!empty($user['email'])) {
+                $title = htmlspecialchars($bookTitle, ENT_QUOTES, 'UTF-8');
+                $copyLabel = htmlspecialchars($copyId, ENT_QUOTES, 'UTF-8');
+                $dueLabel = $dueDateTime->format('d/m/Y');
+                $this->emailService->queueLibraryEmail(
+                    $user['email'], $user['ho_ten'] ?? null, "Xác nhận mượn sách – Phiếu {$loanCode}",
+                    "<p>Thư viện Khoa Văn học xác nhận bạn đã nhận sách thành công tại quầy. Dưới đây là thông tin phiếu mượn để bạn tiện theo dõi:</p>
+                    <ul>
+                        <li><strong>Mã phiếu:</strong> {$loanCode}</li>
+                        <li><strong>Tác phẩm:</strong> {$title}</li>
+                        <li><strong>Mã cuốn sách:</strong> {$copyLabel}</li>
+                        <li><strong>Hạn trả sách: {$dueLabel}</strong></li>
+                    </ul>
+                    <p>Mong bạn giữ gìn sách cẩn thận trong quá trình đọc và hoàn trả tại quầy chậm nhất vào ngày <strong>{$dueLabel}</strong> để tránh phát sinh phí quá hạn.</p>
+                    <p>Chúc bạn có những giờ phút đọc sách và nghiên cứu thật trọn vẹn!</p>",
+                    'XacNhanMuonSach', $pmId
+                );
+            }
+
             if ($ownsTx) {
                 $this->db->commit();
             }
@@ -565,7 +659,7 @@ class LoanRepository
 
             // Lập phiếu mượn
             $days = $durationDays ?? (int)$this->settingsRepo->get('default_loan_days', 30);
-            $loanResult = $this->createLoan($userId, $copyId, $days, $librarianId);
+            $loanResult = $this->createLoan($userId, $copyId, $days, $librarianId, fromReservation: true);
 
             // Cập nhật trạng thái yêu cầu giữ sách sang 'DaNhan'
             $updateHold = $this->db->prepare(
@@ -606,9 +700,11 @@ class LoanRepository
         try {
             // 1. Khóa bản ghi chi tiết mượn
             $stmt = $this->db->prepare(
-                "SELECT ctm.*, pm.`id_nguoi_dung`, pm.`ma_phieu`, cs.`id_dau_sach`, ds.`tieu_de`
+                "SELECT ctm.*, pm.`id_nguoi_dung`, pm.`ma_phieu`, cs.`id_dau_sach`, ds.tieu_de, tk.email, hs.ho_ten
                  FROM `chi_tiet_muon` ctm
                  INNER JOIN `phieu_muon` pm ON ctm.`id_phieu_muon` = pm.`id`
+                 INNER JOIN tai_khoan tk ON tk.id_tai_khoan = pm.id_nguoi_dung
+                 LEFT JOIN ho_so_nguoi_dung hs ON hs.id_tai_khoan = tk.id_tai_khoan
                  INNER JOIN `cuon_sach` cs ON ctm.`id_cuon_sach` = cs.`id_cuon_sach`
                  INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
                  WHERE ctm.`id` = :id 
@@ -704,6 +800,32 @@ class LoanRepository
                 $msg .= " Tiền phạt quá hạn ({$overdueDays} ngày): " . number_format($fineAmount, 0, ',', '.') . " VNĐ.";
             }
             $this->emailService->createNotification($userId, 'Xác nhận trả sách thành công', $msg, 'TraSach');
+            if (!empty($ctm['email'])) {
+                $title = htmlspecialchars($bookTitle, ENT_QUOTES, 'UTF-8');
+                $copyLabel = htmlspecialchars($copyId, ENT_QUOTES, 'UTF-8');
+                $code = htmlspecialchars($ctm['ma_phieu'], ENT_QUOTES, 'UTF-8');
+                $returned = date('d/m/Y', strtotime($today));
+                $due = date('d/m/Y', strtotime($ctm['han_tra']));
+                $status = ['SanSang' => 'Bình thường', 'Hong' => 'Hư hỏng', 'Mat' => 'Báo mất'][$copyStatus];
+                $fee = number_format($fineAmount, 0, ',', '.') . ' VNĐ';
+                if ($overdueDays > 0) {
+                    $fee .= " ({$overdueDays} ngày quá hạn)";
+                }
+                $this->emailService->queueLibraryEmail(
+                    $ctm['email'], $ctm['ho_ten'] ?? null, "Xác nhận trả sách thành công – Phiếu {$ctm['ma_phieu']}",
+                    "<p>Thư viện Khoa Văn học xác nhận đã tiếp nhận lại cuốn sách bạn hoàn trả vào ngày <strong>{$returned}</strong>. Chi tiết phiếu trả như sau:</p>
+                    <ul>
+                        <li><strong>Mã phiếu:</strong> {$code}</li>
+                        <li><strong>Tác phẩm:</strong> {$title}</li>
+                        <li><strong>Mã cuốn sách:</strong> {$copyLabel}</li>
+                        <li><strong>Hạn trả theo phiếu:</strong> {$due}</li>
+                        <li><strong>Tình trạng sách:</strong> {$status}</li>
+                        <li><strong>Phí quá hạn:</strong> {$fee}</li>
+                    </ul>
+                    <p>Cảm ơn bạn đã bảo quản tài liệu và hoàn tất thủ tục trả sách. Chào đón bạn tiếp tục khám phá những đầu sách mới tại Thư viện Khoa Văn học trong thời gian tới!</p>",
+                    'XacNhanTraSach', $detailId
+                );
+            }
 
             if ($ownsTx) {
                 $this->db->commit();

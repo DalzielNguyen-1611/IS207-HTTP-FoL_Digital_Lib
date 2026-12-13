@@ -434,6 +434,17 @@ body {
     color: #24445c;
 }
 /* Nổi bật mục điều hướng hiện tại và mục đang rê chuột */
+.navigation .nav-information[open] > .nav-dropdown-menu {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+}
+
+.nav-information > .nav-dropdown-trigger {
+    white-space: nowrap;
+}
+
 .navigation > a,
 .navigation > .nav-dropdown > .nav-dropdown-trigger {
     box-sizing: border-box;
@@ -463,6 +474,13 @@ body {
     background: #f2f7fb !important;
 }
 @media (max-width: 900px) {
+    .navigation .nav-information > .nav-dropdown-menu {
+        position: static;
+        width: 100%;
+        max-height: none;
+        box-shadow: none;
+    }
+
     .header > .navigation > a,
     .header > .navigation > .nav-dropdown > .nav-dropdown-trigger {
         min-height: 44px;
