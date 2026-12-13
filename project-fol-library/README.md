@@ -174,3 +174,4 @@ Mọi thành viên và AI Agent khi tham gia phát triển dự án bắt buộc
 - **Quy định Testing độc lập**: Không tự ý báo PASS khi chưa thực hiện phép thử thực tế. Báo cáo phân biệt rõ: PASS, FAIL, BLOCKED, NOT RUN.
 
 <!-- -->
+<!-- test -->
