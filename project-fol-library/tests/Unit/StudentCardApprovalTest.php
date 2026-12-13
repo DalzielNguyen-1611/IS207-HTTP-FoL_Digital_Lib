@@ -126,9 +126,17 @@ class StudentCardApprovalTest
             'message' => 'Sinh viên đã duyệt không còn nằm trong hàng đợi chờ duyệt'
         ];
 
-        // Dọn dẹp tài khoản test
-        $this->db->prepare('DELETE FROM `ho_so_nguoi_dung` WHERE `id_tai_khoan` = :id')->execute([':id' => $userId]);
-        $this->db->prepare('DELETE FROM `tai_khoan` WHERE `id_tai_khoan` = :id')->execute([':id' => $userId]);
+        $mail = $this->db->prepare(
+            "SELECT email_nguoi_nhan, noi_dung_html FROM lich_su_email
+             WHERE loai_email = 'TaoTaiKhoanSinhVien' AND id_tham_chieu = ?"
+        );
+        $mail->execute([$userId]);
+        $messages = $mail->fetchAll(PDO::FETCH_ASSOC);
+        $results['student_welcome_email'] = [
+            'passed' => count($messages) === 1 && $messages[0]['email_nguoi_nhan'] === $testEmail
+                && str_contains($messages[0]['noi_dung_html'], 'chờ duyệt'),
+            'message' => 'Chỉ tạo một thư chào mừng cho sinh viên mới.'
+        ];
 
         return $results;
     }
@@ -137,7 +145,13 @@ class StudentCardApprovalTest
 if (php_sapi_name() === 'cli' && realpath($argv[0] ?? '') === __FILE__) {
     echo "=== CHẠY BỘ KIỂM THỬ ĐƠN VỊ: STUDENT CARD APPROVAL TEST ===\n\n";
     $test = new StudentCardApprovalTest();
-    $results = $test->runAll();
+    $db = \App\Core\Database::getInstance();
+    $db->beginTransaction();
+    try {
+        $results = $test->runAll();
+    } finally {
+        $db->rollBack();
+    }
 
     $passed = 0;
     $failed = 0;

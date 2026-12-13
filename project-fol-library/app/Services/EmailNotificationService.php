@@ -53,6 +53,16 @@ class EmailNotificationService
     /**
      * Thêm email vào hàng đợi gửi tự động (Outbox Queue)
      */
+    public function queueLibraryEmail(
+        string $email, ?string $name, string $subject, string $content, string $type, int $reference
+    ): int {
+        $reader = htmlspecialchars(trim((string)$name) ?: 'bạn đọc', ENT_QUOTES, 'UTF-8');
+        $html = "<p>Chào <strong>{$reader}</strong>,</p>\n" . $content
+            . "\n<p>Trân trọng,</p>\n<p><strong>Thư viện Khoa Văn học – FoL</strong></p>";
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8');
+        return $this->enqueueEmail($email, $name, '[Thư viện Khoa Văn học] ' . $subject, $html, $type, $reference, $text);
+    }
+
     public function enqueueEmail(
         string $toEmail,
         ?string $toName,

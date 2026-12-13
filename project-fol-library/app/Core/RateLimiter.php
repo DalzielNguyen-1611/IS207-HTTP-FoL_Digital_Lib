@@ -121,18 +121,22 @@ class RateLimiter
     }
 
     /**
-     * Lấy địa chỉ IP an toàn của client
+     * Lấy địa chỉ IP an toàn của client (chỉ tin X-Forwarded-For từ trusted proxy)
      */
     public static function getClientIp(): string
     {
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-        if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
+        $remoteAddr = (string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+        $rawTrusted = (string)($_ENV['TRUSTED_PROXIES'] ?? getenv('TRUSTED_PROXIES') ?: '');
+        $trustedProxies = array_filter(array_map('trim', explode(',', $rawTrusted)));
+
+        if (!empty($trustedProxies) && in_array($remoteAddr, $trustedProxies, true) && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            $ips = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
             $first = trim($ips[0]);
             if (filter_var($first, FILTER_VALIDATE_IP)) {
-                $ip = $first;
+                return $first;
             }
         }
-        return $ip;
+
+        return filter_var($remoteAddr, FILTER_VALIDATE_IP) ? $remoteAddr : '127.0.0.1';
     }
 }

@@ -455,20 +455,25 @@ if (!isset($majors) || empty($majors)) {
         }
 
         /* Preview Area */
-        .card-preview-box {
-            margin-top: 20px;
+        .card-preview-box,
+        .card-preview-box.active ~ .upload-prompt {
             display: none;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 16px;
-            text-align: left;
         }
 
         .card-preview-box.active {
-            display: flex;
-            align-items: center;
-            gap: 20px;
+            display: block;
+        }
+
+        .card-preview-box img {
+            display: block;
+            max-width: 100%;
+            max-height: min(38vh, 320px);
+            margin: 0 auto 12px;
+            border-radius: 6px;
+        }
+
+        .upload-section:has(input:focus-visible) {
+            outline: 3px solid #1e5c8c;
         }
 
         .preview-img-wrapper {
@@ -490,11 +495,8 @@ if (!isset($majors) || empty($majors)) {
             object-fit: contain;
         }
 
-        .preview-meta {
-            flex: 1;
-        }
-
         .preview-name {
+            overflow-wrap: anywhere;
             font-size: 14px;
             font-weight: 700;
             color: #0f172a;
@@ -502,6 +504,8 @@ if (!isset($majors) || empty($majors)) {
         }
 
         .btn-remove-photo {
+            position: relative;
+            z-index: 1;
             display: inline-flex;
             align-items: center;
             gap: 6px;
@@ -605,7 +609,7 @@ if (!isset($majors) || empty($majors)) {
             .form-grid {
                 grid-template-columns: 1fr;
             }
-            .card-preview-box.active, .existing-card-box {
+            .existing-card-box {
                 flex-direction: column;
                 align-items: flex-start;
             }
@@ -715,9 +719,6 @@ if (!isset($majors) || empty($majors)) {
         <div class="onboarding-card">
             <div class="onboarding-header">
                 <h1 class="onboarding-title">Chào mừng bạn đến với Thư viện!</h1>
-                <p class="onboarding-desc">
-                    Vui lòng hoàn thiện hồ sơ bên dưới để sử dụng dịch vụ mượn tài liệu và phòng tự học.
-                </p>
             </div>
 
             <div class="onboarding-body">
@@ -878,25 +879,11 @@ if (!isset($majors) || empty($majors)) {
                             </label>
 
                             <div class="upload-section" id="dropzone">
-                                <input type="file" id="anh_the_sv" name="anh_the_sv" class="file-input-hidden" accept="image/jpeg,image/png,image/webp,image/jpg" <?= $hasCard ? '' : 'required' ?>>
-<div class="upload-title">Kéo thả hoặc bấm vào đây để tải lên ảnh thẻ sinh viên</div>
-                                <div class="upload-subtitle">Hỗ trợ JPG, PNG, WEBP (Tối đa 10MB).</div>
-                                <div class="upload-hint text-stone-400" style="font-size:12px;color:#a8a29e;margin-top:-6px;margin-bottom:14px;">
-                                    (Hệ thống sẽ tự động nén và tối ưu hóa ảnh)
-                                </div>
-                                <span class="upload-btn-fake">
-                                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"></path></svg>
-                                    Chọn ảnh từ thiết bị
-                                </span>
-                            </div>
-
-                            <!-- Preview ảnh tức thì trước khi upload -->
-                            <div class="card-preview-box" id="previewBox">
-                                <div class="preview-img-wrapper">
-                                    <img id="previewImg" src="" alt="Xem trước ảnh thẻ">
-                                </div>
-                                <div class="preview-meta">
-                                    <div class="preview-name" id="previewFileName">the_sinh_vien.jpg</div>
+                                <input type="file" id="anh_the_sv" name="anh_the_sv" class="file-input-hidden" aria-label="Chọn ảnh thẻ sinh viên" accept="image/jpeg,image/png,image/webp,image/jpg" <?= $hasCard ? '' : 'required' ?>>
+                                <div class="card-preview-box" id="previewBox">
+                                    <img id="previewImg" alt="Xem trước ảnh thẻ">
+                                    <div class="preview-name" id="previewFileName" aria-live="polite"></div>
+                                    <span class="upload-btn-fake">Chọn ảnh khác</span>
                                     <button type="button" class="btn-remove-photo" id="btnRemovePhoto" title="Xóa ảnh và chọn lại">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                             <polyline points="3 6 5 6 21 6"></polyline>
@@ -907,13 +894,24 @@ if (!isset($majors) || empty($majors)) {
                                         <span>Xóa ảnh</span>
                                     </button>
                                 </div>
+                                <div class="upload-prompt">
+                                    <div class="upload-title">Kéo thả hoặc bấm vào đây để tải lên ảnh thẻ sinh viên</div>
+                                    <div class="upload-subtitle">Hỗ trợ JPG, PNG, WEBP (Tối đa 10MB).</div>
+                                    <div class="upload-hint text-stone-400" style="font-size:12px;color:#a8a29e;margin-top:-6px;margin-bottom:14px;">
+                                        (Hệ thống sẽ tự động nén và tối ưu hóa ảnh)
+                                    </div>
+                                    <span class="upload-btn-fake">
+                                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"></path></svg>
+                                        Chọn ảnh từ thiết bị
+                                    </span>
+                                </div>
                             </div>
 
                             <!-- Ảnh thẻ đã tải lên trước đó nếu có -->
                             <?php if ($hasCard): ?>
                                 <?php
                                     $savedCardUrl = !empty($user['anh_the_sv']) 
-                                        ? (str_starts_with($user['anh_the_sv'], '/') ? $user['anh_the_sv'] : '/uploads/student_cards/' . $user['anh_the_sv']) 
+                                        ? '/student-card?file=' . urlencode(basename((string)$user['anh_the_sv'])) 
                                         : '';
                                 ?>
                                 <div class="existing-card-box">
@@ -986,7 +984,7 @@ if (!isset($majors) || empty($majors)) {
             const files = dt.files;
             if (files && files.length > 0) {
                 fileInput.files = files;
-                handleFileSelect(files[0]);
+                handleFileSelect(fileInput.files[0]);
             }
         });
 
@@ -996,48 +994,54 @@ if (!isset($majors) || empty($majors)) {
             }
         });
 
-        function handleFileSelect(file) {
-            if (!file) return;
-
-            if (file.size === 0) {
-                folToast({ type: (String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("thành công") || String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("hoàn tất") || String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("đã lưu") || String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("đã thêm") || String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("đã xóa") || String('Tệp bạn vừa chọn không có dữ liệu (0 bytes).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Tệp bạn vừa chọn không có dữ liệu (0 bytes }). Vui lòng chọn một file ảnh thực tế.');
-                resetFileInput();
-                return;
-            }
-
-            if (file.size > 10 * 1024 * 1024) {
-                folToast({ type: (String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("thành công") || String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("hoàn tất") || String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("đã lưu") || String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("đã thêm") || String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("đã xóa") || String('Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Dung lượng ảnh vượt quá 10MB. Vui lòng chọn một file ảnh có dung lượng nhỏ hơn.' });
-                resetFileInput();
-                return;
-            }
-
-            if (!file.type.match('image.*')) {
-                folToast({ type: (String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("thành công") || String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("hoàn tất") || String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("đã lưu") || String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("đã thêm") || String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("đã xóa") || String('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP }).');
-                resetFileInput();
-                return;
-            }
-
-            previewFileName.textContent = file.name;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                previewImg.onload = function() {
-                    previewBox.classList.add('active');
-                };
-                previewImg.onerror = function() {
-                    folToast({ type: (String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("thành công") || String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("hoàn tất") || String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("đã lưu") || String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("đã thêm") || String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("đã xóa") || String('Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.').toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Không thể hiển thị tệp này dưới dạng hình ảnh. Vui lòng chọn một file ảnh JPG, PNG hoặc WEBP hợp lệ.' });
-                    resetFileInput();
-                };
-                previewImg.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
+        function clearPreview() {
+            previewImg.onload = null;
+            previewImg.onerror = null;
+            previewImg.removeAttribute('src');
+            previewFileName.textContent = '';
+            previewBox.classList.remove('active');
         }
 
         function resetFileInput() {
             fileInput.value = '';
-            previewImg.src = '';
-            previewFileName.textContent = '';
-            previewBox.classList.remove('active');
+            clearPreview();
+        }
+
+        function rejectPhoto(message) {
+            resetFileInput();
+            folToast({ type: 'error', message });
+        }
+
+        function handleFileSelect(file) {
+            clearPreview();
+            if (file.size === 0) {
+                return rejectPhoto('Tệp đã chọn không có dữ liệu. Vui lòng chọn ảnh khác.');
+            }
+            if (file.size > 10 * 1024 * 1024) {
+                return rejectPhoto('Dung lượng ảnh vượt quá 10 MB.');
+            }
+            if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(file.type)) {
+                return rejectPhoto('Vui lòng chọn ảnh JPG, PNG hoặc WEBP.');
+            }
+
+            const reader = new FileReader();
+            reader.onerror = function() {
+                if (fileInput.files[0] === file) {
+                    rejectPhoto('Không đọc được tệp. Vui lòng chọn ảnh khác.');
+                }
+            };
+            reader.onload = function() {
+                if (fileInput.files[0] !== file) return;
+                previewImg.onload = function() {
+                    previewFileName.textContent = file.name;
+                    previewBox.classList.add('active');
+                };
+                previewImg.onerror = function() {
+                    rejectPhoto('Ảnh bị lỗi hoặc không đúng định dạng. Vui lòng chọn ảnh khác.');
+                };
+                previewImg.src = reader.result;
+            };
+            reader.readAsDataURL(file);
         }
 
         if (btnRemovePhoto) {

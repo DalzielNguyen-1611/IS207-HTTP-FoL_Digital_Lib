@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Database;
+use App\Services\EmailNotificationService;
 use PDO;
 
 /**
@@ -177,6 +178,19 @@ class UserRepository
                 ':name' => $name,
                 ':avatar' => $picture
             ]);
+
+            if ($roleId === 3) {
+                (new EmailNotificationService($this->db))->queueLibraryEmail(
+                    $profile['email'],
+                    $name,
+                    'Tạo tài khoản sinh viên thành công',
+                    '<p>Chào mừng bạn đến với Thư viện Khoa Văn học! Tài khoản của bạn đã được tạo và đang <strong>chờ duyệt</strong>.</p>'
+                    . "\n" . '<p>Vui lòng đăng nhập bằng Google, hoàn thiện hồ sơ và gửi ảnh thẻ sinh viên để cán bộ thư viện xét duyệt. Nếu đã gửi hồ sơ, bạn không cần gửi lại.</p>'
+                    . "\n" . '<p>Sau khi được duyệt, bạn có thể mượn sách và đặt chỗ phòng đọc.</p>',
+                    'TaoTaiKhoanSinhVien',
+                    $userId
+                );
+            }
 
             if ($ownsTx) {
                 $this->db->commit();

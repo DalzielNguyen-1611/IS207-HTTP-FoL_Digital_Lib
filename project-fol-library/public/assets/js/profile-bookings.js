@@ -59,16 +59,22 @@ async function cancelBooking(bookingId) {
     }
 }
 
+let bookingRequest = 0
+
 async function renderBookings() {
     if (!bookingsList || !bookingsEmpty || !bookingsFeedback) return
 
+    const request = ++bookingRequest
     bookingsList.replaceChildren()
 
     try {
         const bookings = await loadBookings()
+        if (request !== bookingRequest) return
         bookingsEmpty.hidden = bookings.length !== 0
 
+        const cards = new Map()
         bookings.forEach((booking) => {
+            if (cards.has(booking.id)) return
             const card = document.createElement('article')
             card.className = 'profile-booking'
 
@@ -112,9 +118,11 @@ async function renderBookings() {
                 }
             }
 
-            bookingsList.append(card)
+            cards.set(booking.id, card)
         })
+        bookingsList.replaceChildren(...cards.values())
     } catch (error) {
+        if (request !== bookingRequest) return
         bookingsEmpty.hidden = true
         bookingsFeedback.textContent = error instanceof Error
             ? error.message
@@ -122,5 +130,7 @@ async function renderBookings() {
     }
 }
 
-window.addEventListener('pageshow', renderBookings)
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) renderBookings()
+})
 renderBookings()

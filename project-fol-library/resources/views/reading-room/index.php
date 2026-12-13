@@ -27,11 +27,7 @@ $isNextWeek = $selectedWeek->format('Y-m-d') === $nextMonday->format('Y-m-d');
 $isBookableWeek = $isCurrentWeek || $isNextWeek;
 $previousWeek = $selectedWeek->modify('-7 days')->format('Y-m-d');
 $nextWeek = $selectedWeek->modify('+7 days')->format('Y-m-d');
-$csrfToken = \App\Core\Session::get('csrf_token');
-if (!is_string($csrfToken) || $csrfToken === '') {
-    $csrfToken = bin2hex(random_bytes(32));
-    \App\Core\Session::set('csrf_token', $csrfToken);
-}
+$csrfToken = \App\Core\Session::getCsrfToken();
 $canBook = \App\Core\Session::isAuthenticated()
     && in_array(\App\Core\Session::getRoleCode(), ['STUDENT', 'ADMIN'], true);
 ?>

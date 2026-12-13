@@ -48,6 +48,7 @@ class LoanController
         $this->requireAuth();
         $userId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $bookId = trim((string)($data['book_id'] ?? $_POST['book_id'] ?? ''));
 
         if (empty($bookId)) {
@@ -91,6 +92,7 @@ class LoanController
         $this->requireAuth();
         $userId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $reservationId = (int)($data['reservation_id'] ?? $_POST['reservation_id'] ?? 0);
         $reason = trim((string)($data['reason'] ?? $_POST['reason'] ?? 'Sinh viên tự hủy yêu cầu'));
 
@@ -129,6 +131,7 @@ class LoanController
         $this->requireAuth();
         $userId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $detailId = (int)($data['detail_id'] ?? $_POST['detail_id'] ?? 0);
         $days = (int)($data['days'] ?? $_POST['days'] ?? 3);
         $note = trim((string)($data['note'] ?? $_POST['note'] ?? ''));
@@ -166,7 +169,21 @@ class LoanController
         $mssv = isset($_GET['mssv']) ? trim((string)$_GET['mssv']) : null;
 
         try {
-            $loans = $this->loanRepo->getCounterLoans($mssv);
+            if (isset($_GET['borrower'])) {
+                $code = is_string($_GET['borrower']) ? trim($_GET['borrower']) : '';
+                if ($code === '' || strlen($code) > 255) {
+                    $this->jsonResponse(['success' => false, 'message' => 'Mã bạn đọc không hợp lệ.'], 400);
+                    return;
+                }
+                $borrower = $this->loanRepo->findCounterBorrower($code);
+                $this->jsonResponse([
+                    'success' => true,
+                    'borrower' => $borrower,
+                    'loans' => $borrower ? $this->loanRepo->getCounterLoans(null, (int)$borrower['id']) : [],
+                ]);
+                return;
+            }
+            $loans = isset($_GET['holds_only']) ? [] : $this->loanRepo->getCounterLoans($mssv);
             $holds = $this->reservationRepo->getHoldsForCounter($mssv);
 
             $this->jsonResponse([
@@ -189,6 +206,7 @@ class LoanController
         $this->requireRole([1, 2]);
         $staffId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $holdId = (int)($data['reservation_id'] ?? $_POST['reservation_id'] ?? 0);
         $durationDays = isset($data['duration_days']) ? (int)$data['duration_days'] : null;
 
@@ -199,6 +217,12 @@ class LoanController
 
         try {
             $result = $this->loanRepo->createLoanFromReservation($holdId, $staffId, $durationDays);
+            try {
+                $this->emailService->processQueue(5);
+            } catch (Throwable $mailErr) {
+                error_log('[LoanController::createLoanFromHold] Lỗi xử lý hàng đợi email: ' . $mailErr->getMessage());
+            }
+
             $this->auditRepo->log($staffId, 'LOAN_FROM_HOLD', 'phieu_muon', (string)$result['loan_id'], json_encode([
                 'reservation_id' => $holdId,
                 'copy_id' => $result['copy_id'],
@@ -221,6 +245,7 @@ class LoanController
         $this->requireRole([1, 2]);
         $staffId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $mssvOrEmail = trim((string)($data['student_code'] ?? $_POST['student_code'] ?? ''));
         $copyId = trim((string)($data['copy_id'] ?? $_POST['copy_id'] ?? ''));
         $durationDays = (int)($data['duration_days'] ?? $_POST['duration_days'] ?? 30);
@@ -250,6 +275,11 @@ class LoanController
 
             $userId = (int)$user['id_tai_khoan'];
             $result = $this->loanRepo->createLoan($userId, $copyId, $durationDays, $staffId, $manualDueDate);
+            try {
+                $this->emailService->processQueue(5);
+            } catch (Throwable $mailErr) {
+                error_log('[LoanController::createDirectLoan] Lỗi xử lý hàng đợi email: ' . $mailErr->getMessage());
+            }
             $this->auditRepo->log($staffId, 'DIRECT_LOAN', 'phieu_muon', (string)$result['loan_id'], json_encode([
                 'user_id' => $userId,
                 'copy_id' => $copyId,
@@ -273,6 +303,7 @@ class LoanController
         $this->requireRole([1, 2]);
         $staffId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $detailId = (int)($data['detail_id'] ?? $_POST['detail_id'] ?? 0);
         $condition = trim((string)($data['condition'] ?? $_POST['condition'] ?? 'SanSang'));
         $reason = !empty($data['reason']) ? trim((string)$data['reason']) : null;
@@ -284,6 +315,11 @@ class LoanController
 
         try {
             $result = $this->loanRepo->returnBook($detailId, $staffId, $condition, $reason);
+            try {
+                $this->emailService->processQueue(5);
+            } catch (Throwable $mailErr) {
+                error_log('[LoanController::returnBook] Lỗi xử lý hàng đợi email: ' . $mailErr->getMessage());
+            }
             $this->auditRepo->log($staffId, 'RETURN_BOOK', 'chi_tiet_muon', (string)$detailId, json_encode([
                 'copy_id' => $result['copy_id'],
                 'condition' => $condition,
@@ -316,6 +352,7 @@ class LoanController
         $this->requireRole([1, 2]);
         $staffId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $renewalId = (int)($data['renewal_id'] ?? $_POST['renewal_id'] ?? 0);
         $days = isset($data['days']) ? (int)$data['days'] : null;
 
@@ -346,6 +383,7 @@ class LoanController
         $this->requireRole([1, 2]);
         $staffId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $renewalId = (int)($data['renewal_id'] ?? $_POST['renewal_id'] ?? 0);
         $reason = trim((string)($data['reason'] ?? $_POST['reason'] ?? ''));
 
@@ -376,6 +414,7 @@ class LoanController
         $this->requireRole([1, 2]);
         $staffId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $detailId = (int)($data['detail_id'] ?? $_POST['detail_id'] ?? 0);
         $reason = trim((string)($data['reason'] ?? $_POST['reason'] ?? ''));
 
@@ -412,6 +451,7 @@ class LoanController
         $this->requireRole([1, 2]);
         $staffId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $name = trim((string)($data['full_name'] ?? $_POST['full_name'] ?? ''));
         $email = !empty($data['email']) ? trim((string)$data['email']) : null;
         $phone = !empty($data['phone']) ? trim((string)$data['phone']) : null;
@@ -448,6 +488,7 @@ class LoanController
         $this->requireAuth();
         $userId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $bookId = trim((string)($data['book_id'] ?? $_POST['book_id'] ?? ''));
 
         if (empty($bookId)) {
@@ -482,30 +523,64 @@ class LoanController
         $this->requireRole([1]); // Chỉ ADMIN
         $adminId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
 
-        $allowedSettings = [
-            'hold_duration_workdays',
-            'max_active_holds_per_user',
-            'max_concurrent_loans',
-            'max_loans_per_month',
-            'default_loan_days',
-            'max_loan_days',
-            'min_renewal_days',
-            'max_renewal_days',
-            'max_renewal_times',
-            'returned_book_notice_delay_minutes',
-            'overdue_fine_per_day',
-            'max_room_shifts_per_day',
-            'max_room_shifts_per_week',
+        $settingBounds = [
+            'hold_duration_workdays' => [1, 30],
+            'max_active_holds_per_user' => [1, 10],
+            'max_concurrent_loans' => [1, 20],
+            'default_loan_days' => [1, 90],
+            'max_loan_days' => [1, 180],
+            'min_renewal_days' => [1, 15],
+            'max_renewal_days' => [1, 30],
+            'max_renewal_times' => [1, 5],
+            'returned_book_notice_delay_minutes' => [0, 1440],
+            'overdue_fine_per_day' => [0, 100000],
+            'max_room_shifts_per_day' => [1, 4],
+            'max_room_shifts_per_week' => [1, 20],
         ];
+
+        $validated = [];
+        foreach ($settingBounds as $key => [$min, $max]) {
+            if (!array_key_exists($key, $data)) {
+                continue;
+            }
+            $parsed = filter_var($data[$key], FILTER_VALIDATE_INT);
+            if ($parsed === false || $parsed < $min || $parsed > $max) {
+                $this->jsonResponse([
+                    'success' => false,
+                    'message' => "Giá trị cấu hình '{$key}' không hợp lệ (cho phép từ {$min} đến {$max})."
+                ], 422);
+                return;
+            }
+            $validated[$key] = (int)$parsed;
+        }
+
+        if (isset($validated['default_loan_days'], $validated['max_loan_days'])
+            && $validated['default_loan_days'] > $validated['max_loan_days']
+        ) {
+            $this->jsonResponse([
+                'success' => false,
+                'message' => 'Thời hạn mượn mặc định không được lớn hơn thời hạn mượn tối đa.'
+            ], 422);
+            return;
+        }
+
+        if (isset($validated['min_renewal_days'], $validated['max_renewal_days'])
+            && $validated['min_renewal_days'] > $validated['max_renewal_days']
+        ) {
+            $this->jsonResponse([
+                'success' => false,
+                'message' => 'Số ngày gia hạn tối thiểu không được lớn hơn số ngày gia hạn tối đa.'
+            ], 422);
+            return;
+        }
 
         try {
             $updated = [];
-            foreach ($allowedSettings as $key) {
-                if (isset($data[$key])) {
-                    $this->settingsRepo->set($key, (int)$data[$key]);
-                    $updated[$key] = (int)$data[$key];
-                }
+            foreach ($validated as $key => $value) {
+                $this->settingsRepo->set($key, $value);
+                $updated[$key] = $value;
             }
 
             $this->auditRepo->log($adminId, 'UPDATE_SETTINGS', 'cai_dat_he_thong', 'circulation', json_encode($updated, JSON_UNESCAPED_UNICODE));
@@ -524,6 +599,7 @@ class LoanController
         $this->requireRole([1]);
         $adminId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $date = trim((string)($data['date'] ?? $_POST['date'] ?? ''));
         $name = trim((string)($data['name'] ?? $_POST['name'] ?? ''));
         $year = (int)($data['year'] ?? date('Y', strtotime($date)));
@@ -551,6 +627,7 @@ class LoanController
         $this->requireRole([1]);
         $adminId = (int)Session::getUserId();
         $data = $this->getJsonInput();
+        $this->requireCsrf($data);
         $date = trim((string)($data['date'] ?? $_POST['date'] ?? ''));
 
         if (empty($date)) {
@@ -571,6 +648,18 @@ class LoanController
     {
         if (!Session::isAuthenticated()) {
             $this->jsonResponse(['success' => false, 'message' => 'Bạn cần đăng nhập để thực hiện chức năng này.'], 401);
+            exit;
+        }
+    }
+
+    private function requireCsrf(array $data = []): void
+    {
+        $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? $data['csrf_token'] ?? $_POST['csrf_token'] ?? null;
+        if (!Session::validateCsrfToken(is_string($token) ? $token : null)) {
+            $this->jsonResponse([
+                'success' => false,
+                'message' => 'Mã bảo mật phiên làm việc (CSRF) không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang.'
+            ], 403);
             exit;
         }
     }

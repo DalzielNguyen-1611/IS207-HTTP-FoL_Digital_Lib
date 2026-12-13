@@ -58,7 +58,7 @@ class GoogleAuthService
     /**
      * Tạo đường dẫn chuyển hướng sang Google OAuth 2.0 (bắt buộc chọn tài khoản)
      */
-    public function createAuthUrl(string $state): string
+    public function createAuthUrl(string $state, ?string $nonce = null): string
     {
         $params = [
             'client_id' => $this->clientId,
@@ -69,6 +69,9 @@ class GoogleAuthService
             'prompt' => $this->prompt, // Yêu cầu Google hiển thị bảng chọn tài khoản
             'access_type' => 'online'
         ];
+        if (is_string($nonce) && $nonce !== '') {
+            $params['nonce'] = $nonce;
+        }
 
         return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params);
     }
@@ -131,7 +134,7 @@ class GoogleAuthService
      * Đổi mã authorization code lấy token và xác minh ID Token từ Google API
      * @return array{sub: string, email: string, email_verified: bool, name: string, picture: string}
      */
-    public function exchangeAndVerify(string $code): array
+    public function exchangeAndVerify(string $code, ?string $expectedNonce = null): array
     {
         // 1. Gọi Google Token Endpoint để đổi Authorization Code
         $tokenUrl = 'https://oauth2.googleapis.com/token';
@@ -162,6 +165,42 @@ class GoogleAuthService
         $accessToken = (string)$tokenData['access_token'];
         $idToken = (string)($tokenData['id_token'] ?? '');
 
+        if ($expectedNonce !== null && $expectedNonce !== '' && $idToken === '') {
+            throw new RuntimeException('Thiếu ID Token từ Google để xác minh nonce.');
+        }
+
+        // 1.1 Xác minh ID Token (chữ ký, iss, aud, exp, nonce) qua Google TokenInfo endpoint chính thức
+        $verifiedTokenClaims = null;
+        if ($idToken !== '') {
+            $tokenInfoUrl = 'https://oauth2.googleapis.com/tokeninfo?' . http_build_query(['id_token' => $idToken]);
+            $tokenInfoResult = $this->executeHttpRequest($tokenInfoUrl, []);
+            if (!$tokenInfoResult['success']) {
+                throw new RuntimeException('Không thể xác minh chữ ký ID Token với Google.');
+            }
+            $claims = json_decode($tokenInfoResult['body'], true);
+            if (!is_array($claims)) {
+                throw new RuntimeException('Dữ liệu claims của ID Token không hợp lệ.');
+            }
+            $iss = (string)($claims['iss'] ?? '');
+            $aud = (string)($claims['aud'] ?? '');
+            $exp = (int)($claims['exp'] ?? 0);
+            $tokenNonce = (string)($claims['nonce'] ?? '');
+
+            if (!in_array($iss, ['https://accounts.google.com', 'accounts.google.com'], true)) {
+                throw new DomainException('ID Token không hợp lệ (sai issuer).');
+            }
+            if ($this->clientId === '' || !hash_equals($this->clientId, $aud)) {
+                throw new DomainException('ID Token không hợp lệ (sai audience).');
+            }
+            if ($exp <= time()) {
+                throw new DomainException('ID Token đã hết hạn.');
+            }
+            if ($expectedNonce !== null && $expectedNonce !== '' && ($tokenNonce === '' || !hash_equals($expectedNonce, $tokenNonce))) {
+                throw new DomainException('ID Token nonce không khớp hoặc đã hết hạn.');
+            }
+            $verifiedTokenClaims = $claims;
+        }
+
         // 2. Xác minh và lấy thông tin người dùng từ Google UserInfo Endpoint
         $userInfoUrl = 'https://www.googleapis.com/oauth2/v3/userinfo';
         $userResult = $this->executeHttpRequest($userInfoUrl, [
@@ -176,6 +215,10 @@ class GoogleAuthService
         $payload = json_decode($userResult['body'], true);
         if (!is_array($payload) || empty($payload['sub']) || empty($payload['email'])) {
             throw new RuntimeException('Dữ liệu hồ sơ người dùng trả về từ Google bị thiếu trường bắt buộc.');
+        }
+
+        if ($verifiedTokenClaims !== null && !hash_equals((string)$verifiedTokenClaims['sub'], (string)$payload['sub'])) {
+            throw new DomainException('Danh tính người dùng (sub) giữa ID Token và UserInfo không khớp.');
         }
 
         if (($payload['email_verified'] ?? false) !== true) {

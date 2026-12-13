@@ -25,8 +25,35 @@ if (file_exists($envFile) && is_readable($envFile)) {
     }
 }
 
+// Tải cấu hình ứng dụng & kiểm tra cấu hình an toàn (FOL-06)
+$appConfig = require dirname(__DIR__) . '/config/app.php';
+$appEnv = strtolower((string)($appConfig['env'] ?? 'local'));
+$appDebug = (bool)($appConfig['debug'] ?? false);
+$appKey = (string)($appConfig['app_key'] ?? '');
+ini_set('display_errors', ($appDebug && $appEnv !== 'production') ? '1' : '0');
+
+if ($appEnv === 'production' && strlen($appKey) < 16) {
+    error_log('Critical misconfiguration: APP_KEY is missing or too short in production.');
+    http_response_code(500);
+    header('Content-Type: text/plain; charset=UTF-8');
+    echo '500 Internal Server Error';
+    exit;
+}
+
 // Khởi động Session bảo mật
 \App\Core\Session::start();
+
+// Thiết lập Security Headers tập trung (FOL-07)
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; form-action 'self' https://accounts.google.com; frame-ancestors 'self'; base-uri 'self'");
+
+$isHttpsRequest = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+if ($isHttpsRequest) {
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+}
 
 // Chuẩn hóa đường dẫn yêu cầu
 $requestPath = parse_url(
@@ -57,36 +84,81 @@ if (PHP_SAPI === 'cli-server') {
     }
 }
 
-// Phục vụ tài nguyên tải lên (ảnh thẻ sinh viên, ảnh bìa) từ storage/uploads/ an toàn
-if (str_starts_with($path, '/uploads/')) {
+// Phục vụ tài nguyên tải lên (ảnh thẻ sinh viên) qua endpoint được bảo vệ (FOL-01)
+if ($path === '/student-card' || str_starts_with($path, '/uploads/')) {
+    if (!\App\Core\Session::isAuthenticated() || \App\Core\Session::getUserId() === null) {
+        http_response_code(401);
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo '401 Unauthorized';
+        exit;
+    }
+
+    $currentUserId = \App\Core\Session::getUserId();
+    $currentUser = (new \App\Repositories\UserRepository())->findById($currentUserId);
+    if ($currentUser === null || ($currentUser['trang_thai'] ?? '') === 'Khoa') {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo '403 Forbidden';
+        exit;
+    }
+
     $uploadRoot = realpath(dirname(__DIR__) . '/storage/uploads');
-    $subPath = substr($path, strlen('/uploads/'));
-    $targetFile = realpath(dirname(__DIR__) . '/storage/uploads/' . rawurldecode($subPath));
+    if ($path === '/student-card') {
+        $requestedFile = rawurldecode((string)($_GET['file'] ?? ''));
+        $normalizedReq = str_replace('\\', '/', $requestedFile);
+        if ($requestedFile === '' || str_contains($requestedFile, "\0") || str_contains($normalizedReq, '..') || str_contains($normalizedReq, '/')) {
+            http_response_code(400);
+            exit;
+        }
+        $subPath = 'student_cards/' . $requestedFile;
+    } else {
+        $subPath = rawurldecode(substr($path, strlen('/uploads/')));
+    }
 
+    $normalizedSub = str_replace('\\', '/', $subPath);
+    if ($subPath === '' || str_contains($subPath, "\0") || str_contains($normalizedSub, '..')) {
+        http_response_code(400);
+        exit;
+    }
+
+    $targetFile = $uploadRoot !== false ? realpath($uploadRoot . DIRECTORY_SEPARATOR . $subPath) : false;
     if (
-        $uploadRoot !== false
-        && $targetFile !== false
-        && str_starts_with($targetFile, $uploadRoot . DIRECTORY_SEPARATOR)
-        && is_file($targetFile)
+        $uploadRoot === false
+        || $targetFile === false
+        || !str_starts_with($targetFile, $uploadRoot . DIRECTORY_SEPARATOR)
+        || !is_file($targetFile)
     ) {
-        $mime = mime_content_type($targetFile) ?: 'application/octet-stream';
-        header("Content-Type: {$mime}");
-        header('Cache-Control: public, max-age=86400');
-        readfile($targetFile);
+        http_response_code(404);
         exit;
     }
-}
 
-// Phục vụ trực tiếp ảnh thẻ sinh viên lưu theo định dạng {mssv}.jpg
-if (preg_match('#^/([a-zA-Z0-9_\-\.]+\.(jpg|jpeg|png|webp))$#i', $path, $matches)) {
-    $cardPath = dirname(__DIR__) . '/storage/uploads/student_cards/' . $matches[1];
-    if (file_exists($cardPath) && is_file($cardPath)) {
-        $mime = mime_content_type($cardPath) ?: 'image/jpeg';
-        header("Content-Type: {$mime}");
-        header('Cache-Control: public, max-age=86400');
-        readfile($cardPath);
+    $roleCode = \App\Core\Session::getRoleCode();
+    $isStaffAuthorized = ($roleCode === 'ADMIN')
+        || (new \App\Services\AuthorizationService())->hasPermission($currentUserId, 'loan.confirm');
+
+    if (!$isStaffAuthorized) {
+        $ownedCard = !empty($currentUser['anh_the_sv']) ? basename((string)$currentUser['anh_the_sv']) : '';
+        $isStudentCardDir = str_starts_with($normalizedSub, 'student_cards/');
+        if (!$isStudentCardDir || $ownedCard === '' || basename($targetFile) !== $ownedCard) {
+            http_response_code(403);
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo '403 Forbidden';
+            exit;
+        }
+    }
+
+    $mime = mime_content_type($targetFile) ?: '';
+    $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!in_array($mime, $allowedMimes, true)) {
+        http_response_code(403);
         exit;
     }
+
+    header("Content-Type: {$mime}");
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    readfile($targetFile);
+    exit;
 }
 
 // -----------------------------------------------------------------------------
@@ -135,19 +207,27 @@ if (($path === '/login' || $path === '/register') && $_SERVER['REQUEST_METHOD'] 
     }
 }
 
-// 3. Xử lý Đăng nhập POST thật
+// 3. Xử lý Đăng nhập POST thật (FOL-03 & FOL-04)
 if ($path === '/login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $ip = \App\Core\RateLimiter::getClientIp();
+    $emailInput = strtolower(trim((string)($_POST['email'] ?? '')));
     $rateKey = "login:ip:{$ip}";
-    if (\App\Core\RateLimiter::tooManyAttempts($rateKey, 5)) {
-        $wait = \App\Core\RateLimiter::availableIn($rateKey);
-        $email = urlencode($_POST['email'] ?? '');
+    $emailRateKey = $emailInput !== '' ? 'login:email:' . hash('sha256', $emailInput) : null;
+
+    if (\App\Core\RateLimiter::tooManyAttempts($rateKey, 5)
+        || ($emailRateKey !== null && \App\Core\RateLimiter::tooManyAttempts($emailRateKey, 5))
+    ) {
+        $wait = max(
+            \App\Core\RateLimiter::availableIn($rateKey),
+            $emailRateKey !== null ? \App\Core\RateLimiter::availableIn($emailRateKey) : 0
+        );
+        $email = urlencode((string)($_POST['email'] ?? ''));
         header("Location: /login?error=" . urlencode("Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau {$wait} giây.") . "&email={$email}");
         exit;
     }
 
-    if (isset($_POST['csrf_token']) && !\App\Core\Session::validateCsrfToken((string)$_POST['csrf_token'])) {
-        $email = urlencode($_POST['email'] ?? '');
+    if (!\App\Core\Session::validateCsrfToken(isset($_POST['csrf_token']) && is_string($_POST['csrf_token']) ? $_POST['csrf_token'] : null)) {
+        $email = urlencode((string)($_POST['email'] ?? ''));
         header("Location: /login?error=" . urlencode("Mã bảo mật phiên làm việc (CSRF) không hợp lệ hoặc đã hết hạn.") . "&email={$email}");
         exit;
     }
@@ -156,11 +236,17 @@ if ($path === '/login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $result = $authController->login($_POST);
     if ($result['success']) {
         \App\Core\RateLimiter::clear($rateKey);
+        if ($emailRateKey !== null) {
+            \App\Core\RateLimiter::clear($emailRateKey);
+        }
         header('Location: ' . $result['redirect']);
     } else {
         \App\Core\RateLimiter::hit($rateKey, 60);
+        if ($emailRateKey !== null) {
+            \App\Core\RateLimiter::hit($emailRateKey, 60);
+        }
         $msg = $result['message'] ?? (!empty($result['errors']) ? reset($result['errors']) : 'Đăng nhập thất bại.');
-        $email = urlencode($_POST['email'] ?? '');
+        $email = urlencode((string)($_POST['email'] ?? ''));
         header("Location: /login?error=" . urlencode($msg) . "&email={$email}");
     }
     exit;

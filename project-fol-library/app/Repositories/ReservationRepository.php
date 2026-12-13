@@ -57,7 +57,7 @@ class ReservationRepository
                         hs.`ho_ten`, hs.`mssv`, hs.`trang_thai_hoc`, hs.`ngay_het_han_hoc`, hs.`ngay_nhap_hoc`
                  FROM `tai_khoan` tk
                  LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
-                 WHERE tk.`id_tai_khoan` = :user_id"
+                 WHERE tk.`id_tai_khoan` = :user_id FOR UPDATE"
             );
             $userStmt->execute([':user_id' => $userId]);
             $user = $userStmt->fetch(PDO::FETCH_ASSOC);
@@ -94,12 +94,7 @@ class ReservationRepository
 
             // 3. Kiểm tra số yêu cầu giữ sách đang hiệu lực
             $maxActiveHolds = (int)$this->settingsRepo->get('max_active_holds_per_user', 2);
-            $holdCountStmt = $this->db->prepare(
-                "SELECT COUNT(*) FROM `yeu_cau_giu_sach` 
-                 WHERE `id_nguoi_dung` = :user_id AND `trang_thai` = 'ChoNhan'"
-            );
-            $holdCountStmt->execute([':user_id' => $userId]);
-            $currentHolds = (int)$holdCountStmt->fetchColumn();
+            $currentHolds = $loanRepo->getActiveHoldsCount($userId);
 
             if ($currentHolds >= $maxActiveHolds) {
                 throw new DomainException("Bạn đã đạt giới hạn tối đa {$maxActiveHolds} yêu cầu giữ sách cùng lúc.");
@@ -112,27 +107,12 @@ class ReservationRepository
                 throw new DomainException("Tổng số sách đang mượn và đang giữ của bạn ({$activeLoans} mượn + {$currentHolds} giữ) đã đạt giới hạn {$maxLoans} cuốn.");
             }
 
-            // 5. Kiểm tra giới hạn mượn trong 1 tháng (30 ngày)
-            $monthlyLimit = (int)$this->settingsRepo->get('max_loans_per_month', 3);
-            if ($monthlyLimit > 0) {
-                $monthStmt = $this->db->prepare(
-                    "SELECT COUNT(*) FROM `phieu_muon` 
-                     WHERE `id_nguoi_dung` = :user_id 
-                       AND `ngay_dang_ky` >= DATE_SUB(NOW(), INTERVAL 30 DAY)"
-                );
-                $monthStmt->execute([':user_id' => $userId]);
-                $loansThisMonth = (int)$monthStmt->fetchColumn();
-                if (($loansThisMonth + $currentHolds) >= $monthlyLimit) {
-                    throw new DomainException("Bạn đã đạt giới hạn mượn/giữ tối đa {$monthlyLimit} lượt trong 30 ngày qua.");
-                }
-            }
-
             // 6. Kiểm tra xem người dùng đã có yêu cầu giữ cuốn nào của đầu sách này chưa
             $dupStmt = $this->db->prepare(
                 "SELECT COUNT(*) FROM `yeu_cau_giu_sach` 
                  WHERE `id_nguoi_dung` = :user_id 
                    AND `id_dau_sach` = :book_id 
-                   AND `trang_thai` = 'ChoNhan'"
+                   AND `trang_thai` = 'ChoNhan' AND `thoi_gian_het_han` > NOW()"
             );
             $dupStmt->execute([':user_id' => $userId, ':book_id' => $bookTitleId]);
             if (((int)$dupStmt->fetchColumn()) > 0) {
@@ -227,22 +207,20 @@ class ReservationRepository
             $this->emailService->createNotification($userId, 'Xác nhận giữ sách thành công', $noticeMsg, 'GiuSach', '/profile#holds');
 
             if (!empty($user['email'])) {
-                $emailBody = "<h3>Xác nhận yêu cầu giữ sách</h3>
-                              <p>Chào <strong>" . htmlspecialchars($user['ho_ten'] ?? 'Bạn') . "</strong>,</p>
-                              <p>Thư viện đã phân bổ thành công cuốn sách cho bạn:</p>
-                              <ul>
-                                <li><strong>Tác phẩm:</strong> " . htmlspecialchars($bookTitle) . "</li>
-                                <li><strong>Mã cuốn sách:</strong> {$copyId}</li>
-                                <li><strong>Hạn chót nhận sách:</strong> " . $expiresAt->format('H:i:s d/m/Y') . " ({$holdDurationWorkdays} ngày làm việc)</li>
-                              </ul>
-                              <p>Vui lòng xuất trình thẻ sinh viên tại Quầy mượn trả Thư viện Khoa Văn học trước thời hạn trên.</p>";
-                $this->emailService->enqueueEmail(
-                    $user['email'],
-                    $user['ho_ten'] ?? 'Sinh viên',
-                    "Xác nhận giữ sách: {$bookTitle}",
-                    $emailBody,
-                    'XacNhanGiuSach',
-                    $holdId
+                $title = htmlspecialchars($bookTitle, ENT_QUOTES, 'UTF-8');
+                $copy = htmlspecialchars($copyId, ENT_QUOTES, 'UTF-8');
+                $deadline = $expiresAt->format('H:i d/m/Y');
+                $this->emailService->queueLibraryEmail(
+                    $user['email'], $user['ho_ten'] ?? null, "Giữ sách thành công: {$bookTitle}",
+                    "<p>Yêu cầu giữ sách của bạn đã được hệ thống ghi nhận. Thư viện Khoa Văn học đã chuẩn bị sẵn cuốn sách bạn cần và đang giữ riêng cho bạn tại quầy:</p>
+                    <ul>
+                        <li><strong>Tác phẩm:</strong> {$title}</li>
+                        <li><strong>Mã cuốn sách:</strong> {$copy}</li>
+                        <li><strong>Hạn chót nhận sách:</strong> {$deadline} (trong vòng {$holdDurationWorkdays} ngày làm việc)</li>
+                    </ul>
+                    <p>Bạn vui lòng mang theo <strong>Thẻ sinh viên</strong> đến <strong>Quầy mượn trả – Thư viện Khoa Văn học</strong> trước thời hạn trên để hoàn tất thủ tục nhận sách. Sau thời gian này, hệ thống sẽ tự động hủy lượt giữ sách để nhường lại cho bạn đọc khác.</p>
+                    <p>Hẹn sớm gặp bạn tại thư viện!</p>",
+                    'XacNhanGiuSach', $holdId
                 );
             }
 
@@ -293,8 +271,10 @@ class ReservationRepository
 
             // Kiểm tra quyền: Người tạo hoặc Cán bộ thư viện/Admin
             if ((int)$hold['id_nguoi_dung'] !== $userId) {
-                // Kiểm tra vai trò của người gọi
-                $userRole = (int)($this->db->query("SELECT `id_vai_tro` FROM `tai_khoan` WHERE `id_tai_khoan` = {$userId}")->fetchColumn() ?: 0);
+                // Kiểm tra vai trò của người gọi (Prepared Statement - FOL-09)
+                $roleStmt = $this->db->prepare("SELECT `id_vai_tro` FROM `tai_khoan` WHERE `id_tai_khoan` = :uid");
+                $roleStmt->execute([':uid' => $userId]);
+                $userRole = (int)($roleStmt->fetchColumn() ?: 0);
                 if (!in_array($userRole, [1, 2], true)) {
                     throw new DomainException('Bạn không có quyền hủy yêu cầu giữ sách của độc giả khác.');
                 }

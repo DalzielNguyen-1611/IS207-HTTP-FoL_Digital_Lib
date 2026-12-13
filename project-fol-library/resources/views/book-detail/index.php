@@ -224,6 +224,7 @@ if ($book !== null) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="<?= htmlspecialchars(\App\Core\Session::getCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
     <title><?= htmlspecialchars($book['title'], ENT_QUOTES, 'UTF-8') ?> · Chi tiết tài liệu</title>
 
     <link rel="stylesheet" href="/assets/css/base.css">

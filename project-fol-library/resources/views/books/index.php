@@ -372,9 +372,6 @@ $returnToSearch = $buildPageUrl($currentPage);
         </div>
 
         <!-- Thông báo đồng bộ dữ liệu thời gian thực -->
-        <p class="preview-note">
-            Dữ liệu đồng bộ trực tiếp từ CSDL Thư viện Khoa Văn học (USSH · VNU-HANOI) qua cơ chế phân trang phía máy chủ (Server-Side Pagination). 
-        </p> 
     </main>
 
     <!-- Tương tác tìm kiếm và chuyển trang phía máy chủ -->

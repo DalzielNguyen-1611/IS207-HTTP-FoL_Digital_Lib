@@ -245,7 +245,7 @@ document.addEventListener('click', async (event) => {
     try {
         const res = await fetch('/api/books/cancel-reservation', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' },
             body: JSON.stringify({ reservation_id: parseInt(holdId, 10), reason: 'Sinh viên chủ động hủy' }),
         })
         const data = await res.json()
@@ -287,7 +287,7 @@ document.addEventListener('click', async (event) => {
     try {
         const res = await fetch('/api/loans/renew-request', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' },
             body: JSON.stringify({ detail_id: parseInt(detailId, 10), days: days }),
         })
         const data = await res.json()
