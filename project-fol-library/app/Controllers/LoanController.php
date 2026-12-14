@@ -169,6 +169,10 @@ class LoanController
         $mssv = isset($_GET['mssv']) ? trim((string)$_GET['mssv']) : null;
 
         try {
+            if (isset($_GET['renewals'])) {
+                $this->jsonResponse(['success' => true, 'renewals' => $this->loanRepo->getPendingRenewals()]);
+                return;
+            }
             if (isset($_GET['borrower'])) {
                 $code = is_string($_GET['borrower']) ? trim($_GET['borrower']) : '';
                 if ($code === '' || strlen($code) > 255) {
@@ -363,6 +367,7 @@ class LoanController
 
         try {
             $result = $this->loanRepo->approveRenewal($renewalId, $staffId, $days);
+            $this->sendRenewalEmails();
             $this->auditRepo->log($staffId, 'APPROVE_RENEWAL', 'yeu_cau_gia_han', (string)$renewalId, json_encode([
                 'new_due_date' => $result['new_due_date'],
             ], JSON_UNESCAPED_UNICODE));
@@ -385,15 +390,17 @@ class LoanController
         $data = $this->getJsonInput();
         $this->requireCsrf($data);
         $renewalId = (int)($data['renewal_id'] ?? $_POST['renewal_id'] ?? 0);
-        $reason = trim((string)($data['reason'] ?? $_POST['reason'] ?? ''));
+        $reason = $data['reason'] ?? $_POST['reason'] ?? '';
+        $reason = is_string($reason) ? trim($reason) : '';
 
-        if ($renewalId <= 0 || empty($reason)) {
+        if ($renewalId <= 0 || $reason === '') {
             $this->jsonResponse(['success' => false, 'message' => 'Vui lòng cung cấp mã yêu cầu và lý do từ chối.'], 400);
             return;
         }
 
         try {
             $result = $this->loanRepo->rejectRenewal($renewalId, $staffId, $reason);
+            $this->sendRenewalEmails();
             $this->auditRepo->log($staffId, 'REJECT_RENEWAL', 'yeu_cau_gia_han', (string)$renewalId, json_encode([
                 'reason' => $reason,
             ], JSON_UNESCAPED_UNICODE));
@@ -641,6 +648,15 @@ class LoanController
             $this->jsonResponse(['success' => true, 'message' => "Đã xóa ngày nghỉ lễ {$date}."]);
         } catch (Throwable $e) {
             $this->jsonResponse(['success' => false, 'message' => 'Lỗi xóa ngày nghỉ lễ.'], 500);
+        }
+    }
+
+    private function sendRenewalEmails(): void
+    {
+        try {
+            $this->emailService->processQueue(5);
+        } catch (Throwable $e) {
+            error_log('[LoanController] Không thể xử lý hàng đợi email gia hạn.');
         }
     }
 

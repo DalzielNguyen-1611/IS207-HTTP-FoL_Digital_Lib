@@ -116,6 +116,133 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  const renewalBody = document.querySelector('#renewal-body')
+  const renewalStatus = document.querySelector('#renewal-status')
+  const renewalDialog = document.querySelector('#renewal-dialog')
+  const renewalReason = document.querySelector('#renewal-reason')
+  const renewalConfirm = document.querySelector('#renewal-confirm')
+  const renewalError = document.querySelector('#renewal-error')
+  const renewalRefresh = document.querySelector('#renewal-refresh')
+  const pageSize = 5
+  let renewals = []
+  let page = 1
+  let renewalRequest = 0
+
+  async function loadRenewals() {
+    const request = ++renewalRequest
+    renewalRefresh.disabled = true
+    try {
+      const response = await fetch('/api/librarian/counter/data?renewals=1', { cache: 'no-store' })
+      const data = await response.json()
+      if (request !== renewalRequest) return
+      if (!response.ok || !Array.isArray(data.renewals)) throw new Error()
+      renewals = data.renewals
+      renderRenewals()
+    } catch {
+      if (request !== renewalRequest) return
+      document.querySelector('#renewal-results').hidden = true
+      document.querySelector('#renewal-count').textContent = ''
+      renewalStatus.textContent = 'Không tải được yêu cầu gia hạn. Vui lòng làm mới.'
+    } finally {
+      if (request === renewalRequest) renewalRefresh.disabled = false
+    }
+  }
+
+  function renderRenewals() {
+    const pages = Math.ceil(renewals.length / pageSize)
+    page = Math.max(1, Math.min(page, pages))
+    document.querySelector('#renewal-count').textContent = `${renewals.length} yêu cầu`
+    document.querySelector('#renewal-results').hidden = !pages
+    renewalStatus.textContent = pages ? '' : 'Không có yêu cầu gia hạn chờ duyệt.'
+    document.querySelector('#renewal-pages').hidden = pages <= 1
+    document.querySelector('#renewal-page').textContent = `Trang ${page} / ${pages}`
+    document.querySelector('#renewal-prev').disabled = page === 1
+    document.querySelector('#renewal-next').disabled = page >= pages
+    renewalBody.replaceChildren()
+    for (const item of renewals.slice((page - 1) * pageSize, page * pageSize)) {
+      const row = renewalBody.insertRow()
+      row.innerHTML = `
+        <td data-label="MSSV">${escapeHtml(item.student_code || '—')}</td>
+        <td data-label="Họ tên">${escapeHtml(item.student_name || '—')}</td>
+        <td data-label="Tên sách"><strong>${escapeHtml(item.book_title)}<small>${escapeHtml(item.book_copy)}</small></strong></td>
+        <td data-label="Hạn trả">${escapeHtml(formatDate(item.due_date))}</td>
+        <td data-label="Xin thêm">${Number(item.days)} ngày</td>
+        <td><div class="renewal-buttons">
+          <button type="button" class="staff-action-button" data-action="approve">Duyệt</button>
+          <button type="button" class="staff-action-button" data-action="reject">Từ chối</button>
+        </div></td>`
+      row.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-action]')
+        if (button) reviewRenewal(item, button.dataset.action)
+      })
+    }
+  }
+
+  renewalRefresh.addEventListener('click', loadRenewals)
+  document.querySelector('#renewal-prev').addEventListener('click', () => { page--; renderRenewals() })
+  document.querySelector('#renewal-next').addEventListener('click', () => { page++; renderRenewals() })
+  document.querySelector('#renewal-cancel').addEventListener('click', () => renewalDialog.close())
+  renewalDialog.addEventListener('cancel', event => {
+    if (renewalConfirm.disabled) event.preventDefault()
+  })
+
+  function reviewRenewal(item, action) {
+    const reject = action === 'reject'
+    renewalDialog.dataset.id = item.id
+    renewalDialog.dataset.action = action
+    document.querySelector('#renewal-title').textContent = reject ? 'Từ chối gia hạn' : 'Duyệt gia hạn'
+    const deadline = reject ? 'Giữ hạn trả hiện tại' : 'Hạn trả mới'
+    document.querySelector('#renewal-summary').textContent =
+      `${item.student_name || item.student_code} · ${item.book_title} (${item.book_copy}). ${deadline}: ${formatDate(reject ? item.due_date : item.proposed_date)}.`
+    document.querySelector('#renewal-note').textContent = item.note ? `Ghi chú của bạn đọc: ${item.note}` : ''
+    document.querySelector('#renewal-reason-field').hidden = !reject
+    renewalReason.required = reject
+    renewalReason.value = ''
+    renewalError.textContent = ''
+    renewalConfirm.textContent = reject ? 'Xác nhận từ chối' : 'Xác nhận duyệt'
+    renewalDialog.showModal()
+    if (reject) renewalReason.focus()
+  }
+
+  document.querySelector('#renewal-form').addEventListener('submit', async event => {
+    event.preventDefault()
+    if (renewalConfirm.disabled) return
+    const { id, action } = renewalDialog.dataset
+    const payload = { renewal_id: Number(id) }
+    if (action === 'reject') {
+      payload.reason = renewalReason.value.trim()
+      if (!payload.reason) {
+        renewalError.textContent = 'Vui lòng nhập lý do từ chối.'
+        return
+      }
+    }
+    const cancel = document.querySelector('#renewal-cancel')
+    renewalConfirm.disabled = cancel.disabled = true
+    renewalError.textContent = ''
+    try {
+      const response = await fetch('/api/librarian/counter/renew-' + action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        renewalError.textContent = result.message || 'Không thể xử lý yêu cầu.'
+        return
+      }
+      renewalDialog.close()
+      folToast({ type: 'success', message: result.message })
+      await loadRenewals()
+      if (selectedCode) await lookupBorrower(selectedCode)
+    } catch {
+      renewalError.textContent = 'Chưa xác nhận được kết quả. Hãy làm mới danh sách trước khi thử lại.'
+    } finally {
+      renewalConfirm.disabled = cancel.disabled = false
+    }
+  })
+
+  loadRenewals()
+
   // 2. Hiển thị bảng Yêu cầu giữ sách chờ nhận
   function renderHoldsTable() {
     if (!holdsBody) return
@@ -345,7 +472,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (data.success) {
         folToast({ type: (String(data.message).toLowerCase().includes("thành công") || String(data.message).toLowerCase().includes("hoàn tất") || String(data.message).toLowerCase().includes("đã lưu") || String(data.message).toLowerCase().includes("đã thêm") || String(data.message).toLowerCase().includes("đã xóa") || String(data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: data.message })
         returnDialog?.close()
-        await loadCounterData()
+        await Promise.all([loadCounterData(), loadRenewals()])
       } else {
         folToast({ type: (String('Lỗi: ' + data.message).toLowerCase().includes("thành công") || String('Lỗi: ' + data.message).toLowerCase().includes("hoàn tất") || String('Lỗi: ' + data.message).toLowerCase().includes("đã lưu") || String('Lỗi: ' + data.message).toLowerCase().includes("đã thêm") || String('Lỗi: ' + data.message).toLowerCase().includes("đã xóa") || String('Lỗi: ' + data.message).toLowerCase().includes("đã cập nhật")) ? "success" : "error", message: 'Lỗi: ' + data.message })
       }

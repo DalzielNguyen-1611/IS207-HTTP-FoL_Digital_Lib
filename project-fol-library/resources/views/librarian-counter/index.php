@@ -112,6 +112,35 @@ $today = new DateTimeImmutable(
                 </div>
             </section>
 
+            <section class="staff-panel" id="renewals" aria-labelledby="renewals-title">
+                <div class="renewal-heading">
+                    <h2 id="renewals-title">Yêu cầu gia hạn chờ duyệt</h2>
+                    <span id="renewal-count" class="book-status-classic is-available"></span>
+                    <button type="button" class="staff-action-button" id="renewal-refresh">Làm mới</button>
+                </div>
+                <p id="renewal-status" role="status">Đang tải yêu cầu…</p>
+                <div id="renewal-results" hidden>
+                    <table class="renewal-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">MSSV</th>
+                                <th scope="col">Họ tên</th>
+                                <th scope="col">Tên sách</th>
+                                <th scope="col">Hạn trả</th>
+                                <th scope="col">Xin thêm</th>
+                                <th scope="col">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="renewal-body"></tbody>
+                    </table>
+                    <div id="renewal-pages" hidden>
+                        <button type="button" class="staff-action-button" id="renewal-prev">Trước</button>
+                        <span id="renewal-page"></span>
+                        <button type="button" class="staff-action-button" id="renewal-next">Sau</button>
+                    </div>
+                </div>
+            </section>
+
             <!-- Biểu mẫu tạo phiếu mượn trực tiếp -->
             <section class="staff-panel" aria-labelledby="borrow-title">
                 <h2 id="borrow-title">Tạo phiếu mượn trực tiếp tại quầy</h2>
@@ -263,6 +292,23 @@ $today = new DateTimeImmutable(
     </main>
 
     <!-- Hộp xác nhận trả sách / ghi nhận mất, hư hỏng -->
+    <dialog class="counter-dialog" id="renewal-dialog" aria-labelledby="renewal-title">
+        <form id="renewal-form">
+            <h2 id="renewal-title"></h2>
+            <p id="renewal-summary"></p>
+            <p id="renewal-note"></p>
+            <div class="counter-field" id="renewal-reason-field">
+                <label for="renewal-reason">Lý do từ chối gửi cho bạn đọc</label>
+                <textarea id="renewal-reason" rows="3" maxlength="500"></textarea>
+            </div>
+            <p id="renewal-error" role="alert"></p>
+            <div class="counter-actions">
+                <button class="counter-primary" type="submit" id="renewal-confirm"></button>
+                <button class="staff-action-button" type="button" id="renewal-cancel">Hủy</button>
+            </div>
+        </form>
+    </dialog>
+
     <dialog
         class="counter-dialog"
         id="return-dialog"
