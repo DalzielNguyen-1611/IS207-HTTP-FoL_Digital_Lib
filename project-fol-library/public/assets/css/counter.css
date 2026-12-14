@@ -526,3 +526,36 @@
 .staff-panel[aria-labelledby="counter-loans-title"] > h2 {
   margin-bottom: 12px;
 }
+
+/* Yêu cầu gia hạn */
+.renewal-heading, .renewal-buttons, #renewal-pages:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.renewal-heading h2 { margin: 0 auto 0 0; }
+#renewal-pages { justify-content: center; margin-top: 14px; }
+#renewal-status:empty, #renewal-reason-field[hidden] { display: none; }
+#renewal-status { margin: 14px 0 0; }
+#renewal-dialog p, .renewal-table td { overflow-wrap: anywhere; }
+#renewal-error, .renewal-buttons [data-action="reject"] { color: #ab3030; }
+.renewal-buttons [data-action="approve"] { background: #24445c; color: white; }
+.renewal-table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 14px; }
+.renewal-table :is(td, th) { padding: 12px 8px; text-align: left; border-bottom: 1px solid #eaddba; }
+.renewal-table th { background: #f5f0df; white-space: nowrap; }
+.renewal-table small { display: block; color: #526b80; margin-top: 4px; }
+.renewal-table td:nth-child(3) { width: 30%; }
+.renewal-table td:nth-child(4) { white-space: nowrap; }
+.renewal-buttons { flex-wrap: nowrap; }
+.renewal-buttons button { white-space: nowrap; }
+
+@media (max-width: 1100px) {
+  .renewal-table thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .renewal-table, .renewal-table tbody { display: block; }
+  .renewal-table tr { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid #eaddba; }
+  .renewal-table tr td:nth-child(n) { display: flex; gap: 10px; width: auto; padding: 0; border: 0; }
+  .renewal-table td[data-label]::before { content: attr(data-label); flex: 0 0 76px; font-weight: 600; }
+  .renewal-table td strong { min-width: 0; }
+}

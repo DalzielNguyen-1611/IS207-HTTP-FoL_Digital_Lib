@@ -758,6 +758,11 @@ class LoanRepository
             );
             $updateCtm->execute([':note' => $detailNote, ':id' => $detailId]);
 
+            $this->db->prepare(
+                "UPDATE yeu_cau_gia_han SET trang_thai = 'DaHuy'
+                 WHERE id_chi_tiet_muon = ? AND trang_thai = 'ChoDuyet'"
+            )->execute([$detailId]);
+
             // Cập nhật cuốn sách:
             // Nếu SanSang -> đặt ngay_tra_gan_nhat = NOW() và nguoi_tra_gan_nhat_id = $userId để kích hoạt thời gian chờ 30 phút
             // Nếu Hong/Mat -> không chuyển về SanSang, không kích hoạt thời gian chờ
@@ -849,6 +854,49 @@ class LoanRepository
         }
     }
 
+    public function getPendingRenewals(): array
+    {
+        return $this->db->query(
+            "SELECT r.id, h.mssv AS student_code, h.ho_ten AS student_name,
+                    d.tieu_de AS book_title, c.id_cuon_sach AS book_copy,
+                    r.han_tra_cu AS due_date, r.han_tra_de_xuat AS proposed_date,
+                    r.so_ngay_yeu_cau AS days, r.ghi_chu_sinh_vien AS note
+             FROM yeu_cau_gia_han r
+             JOIN chi_tiet_muon c ON c.id = r.id_chi_tiet_muon
+             JOIN cuon_sach s ON s.id_cuon_sach = c.id_cuon_sach
+             JOIN dau_sach d ON d.id_dau_sach = s.id_dau_sach
+             LEFT JOIN ho_so_nguoi_dung h ON h.id_tai_khoan = r.id_nguoi_dung
+             WHERE r.trang_thai = 'ChoDuyet' AND c.trang_thai = 'DangMuon'
+             ORDER BY r.created_at, r.id"
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    private function validateRenewalDaysAndHolds(array $ctm, int $userId, int $requestedDays): void
+    {
+        // Kiểm tra số ngày yêu cầu (tối thiểu 3, tối đa 5 ngày)
+        $minDays = (int)$this->settingsRepo->get('min_renewal_days', 3);
+        $maxDays = (int)$this->settingsRepo->get('max_renewal_days', 5);
+        if ($requestedDays < $minDays || $requestedDays > $maxDays) {
+            throw new DomainException("Số ngày gia hạn phải nằm trong khoảng từ {$minDays} đến {$maxDays} ngày.");
+        }
+
+        // Kiểm tra xem cuốn sách hoặc đầu sách có người khác đang giữ không
+        $holdStmt = $this->db->prepare(
+            "SELECT COUNT(*) FROM `yeu_cau_giu_sach`
+             WHERE (`id_cuon_sach` = :copy_id OR `id_dau_sach` = :book_id)
+               AND `trang_thai` = 'ChoNhan' AND `thoi_gian_het_han` > NOW()
+               AND `id_nguoi_dung` != :user_id"
+        );
+        $holdStmt->execute([
+            ':copy_id' => $ctm['id_cuon_sach'],
+            ':book_id' => $ctm['id_dau_sach'],
+            ':user_id' => $userId,
+        ]);
+        if (((int)$holdStmt->fetchColumn()) > 0) {
+            throw new DomainException('Cuốn sách này hiện có độc giả khác đang đăng ký giữ chờ mượn. Quy chế thư viện không cho phép gia hạn.');
+        }
+    }
+
     /**
      * Sinh viên gửi yêu cầu gia hạn sách mượn
      * - Chỉ 1 lần duy nhất cho mỗi lượt mượn
@@ -907,28 +955,7 @@ class LoanRepository
                 throw new DomainException('Bạn đã có một yêu cầu gia hạn đang chờ cán bộ xét duyệt.');
             }
 
-            // 4. Kiểm tra số ngày yêu cầu (tối thiểu 3, tối đa 5 ngày)
-            $minDays = (int)$this->settingsRepo->get('min_renewal_days', 3);
-            $maxDays = (int)$this->settingsRepo->get('max_renewal_days', 5);
-            if ($requestedDays < $minDays || $requestedDays > $maxDays) {
-                throw new DomainException("Số ngày gia hạn phải nằm trong khoảng từ {$minDays} đến {$maxDays} ngày.");
-            }
-
-            // 5. Kiểm tra xem cuốn sách hoặc đầu sách có người khác đang giữ không
-            $holdStmt = $this->db->prepare(
-                "SELECT COUNT(*) FROM `yeu_cau_giu_sach` 
-                 WHERE (`id_cuon_sach` = :copy_id OR `id_dau_sach` = :book_id) 
-                   AND `trang_thai` = 'ChoNhan' 
-                   AND `id_nguoi_dung` != :user_id"
-            );
-            $holdStmt->execute([
-                ':copy_id' => $ctm['id_cuon_sach'],
-                ':book_id' => $ctm['id_dau_sach'],
-                ':user_id' => $userId,
-            ]);
-            if (((int)$holdStmt->fetchColumn()) > 0) {
-                throw new DomainException('Cuốn sách này hiện có độc giả khác đang đăng ký giữ chờ mượn. Quy chế thư viện không cho phép gia hạn.');
-            }
+            $this->validateRenewalDaysAndHolds($ctm, $userId, $requestedDays);
 
             // 6. Tính ngày hạn trả đề xuất (điều chỉnh lùi về Thứ 6 nếu rơi vào cuối tuần)
             $proposedDue = new DateTimeImmutable($ctm['han_tra'] . " +{$requestedDays} days");
@@ -981,6 +1008,31 @@ class LoanRepository
         }
     }
 
+    private function lockPendingRenewal(int $renewalRequestId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT ygh.*, ctm.id_cuon_sach, cs.id_dau_sach, ctm.trang_thai AS loan_status,
+                    ctm.han_tra AS current_due, ctm.so_lan_gia_han, ds.`tieu_de`, tk.`email`, hs.`ho_ten`
+             FROM `yeu_cau_gia_han` ygh
+             INNER JOIN `chi_tiet_muon` ctm ON ygh.`id_chi_tiet_muon` = ctm.`id`
+             INNER JOIN `cuon_sach` cs ON ctm.`id_cuon_sach` = cs.`id_cuon_sach`
+             INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
+             INNER JOIN `tai_khoan` tk ON ygh.`id_nguoi_dung` = tk.`id_tai_khoan`
+             LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
+             WHERE ygh.`id` = :id FOR UPDATE"
+        );
+        $stmt->execute([':id' => $renewalRequestId]);
+        $req = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$req) {
+            throw new DomainException('Không tìm thấy yêu cầu gia hạn.');
+        }
+        if ($req['trang_thai'] !== 'ChoDuyet') {
+            throw new DomainException("Yêu cầu này không ở trạng thái Chờ duyệt (Trạng thái hiện tại: {$req['trang_thai']}).");
+        }
+        return $req;
+    }
+
     /**
      * Cán bộ duyệt yêu cầu gia hạn
      */
@@ -992,27 +1044,14 @@ class LoanRepository
         }
 
         try {
-            $stmt = $this->db->prepare(
-                "SELECT ygh.*, ctm.`id_cuon_sach`, ds.`tieu_de`, tk.`email`, hs.`ho_ten`
-                 FROM `yeu_cau_gia_han` ygh
-                 INNER JOIN `chi_tiet_muon` ctm ON ygh.`id_chi_tiet_muon` = ctm.`id`
-                 INNER JOIN `cuon_sach` cs ON ctm.`id_cuon_sach` = cs.`id_cuon_sach`
-                 INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
-                 INNER JOIN `tai_khoan` tk ON ygh.`id_nguoi_dung` = tk.`id_tai_khoan`
-                 LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
-                 WHERE ygh.`id` = :id FOR UPDATE"
-            );
-            $stmt->execute([':id' => $renewalRequestId]);
-            $req = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$req) {
-                throw new DomainException('Không tìm thấy yêu cầu gia hạn.');
-            }
-            if ($req['trang_thai'] !== 'ChoDuyet') {
-                throw new DomainException("Yêu cầu này không ở trạng thái Chờ duyệt (Trạng thái hiện tại: {$req['trang_thai']}).");
+            $req = $this->lockPendingRenewal($renewalRequestId);
+            if ($req['loan_status'] !== 'DangMuon' || $req['current_due'] !== $req['han_tra_cu']
+                || $req['current_due'] < date('Y-m-d') || (int)$req['so_lan_gia_han'] > 0) {
+                throw new DomainException('Phiếu đã thay đổi hoặc quá hạn, không thể duyệt gia hạn.');
             }
 
             $days = $approvedDays ?? (int)$req['so_ngay_yeu_cau'];
+            $this->validateRenewalDaysAndHolds($req, (int)$req['id_nguoi_dung'], $days);
             $newDueDate = new DateTimeImmutable($req['han_tra_cu'] . " +{$days} days");
             if ($this->workdayService->isWeekend($newDueDate)) {
                 $newDueDate = $this->workdayService->adjustDueDateWeekend($newDueDate);
@@ -1061,11 +1100,12 @@ class LoanRepository
             );
 
             if (!empty($req['email'])) {
-                $this->emailService->enqueueEmail(
+                $title = htmlspecialchars($req['tieu_de'], ENT_QUOTES, 'UTF-8');
+                $this->emailService->queueLibraryEmail(
                     $req['email'],
                     $req['ho_ten'] ?? 'Sinh viên',
                     "Duyệt gia hạn sách: {$req['tieu_de']}",
-                    "<p>Yêu cầu gia hạn cuốn sách <strong>{$req['tieu_de']}</strong> đã được chấp thuận. Hạn trả mới của bạn là: <strong>" . date('d/m/Y', strtotime($finalDueDate)) . "</strong>.</p>",
+                    "<p>Yêu cầu gia hạn cuốn sách <strong>{$title}</strong> đã được chấp thuận. Hạn trả mới của bạn là: <strong>" . date('d/m/Y', strtotime($finalDueDate)) . "</strong>.</p>",
                     'DuyetGiaHan',
                     $renewalRequestId
                 );
@@ -1103,25 +1143,7 @@ class LoanRepository
                 throw new DomainException('Bắt buộc phải cung cấp lý do khi từ chối gia hạn.');
             }
 
-            $stmt = $this->db->prepare(
-                "SELECT ygh.*, ds.`tieu_de`, tk.`email`, hs.`ho_ten`
-                 FROM `yeu_cau_gia_han` ygh
-                 INNER JOIN `chi_tiet_muon` ctm ON ygh.`id_chi_tiet_muon` = ctm.`id`
-                 INNER JOIN `cuon_sach` cs ON ctm.`id_cuon_sach` = cs.`id_cuon_sach`
-                 INNER JOIN `dau_sach` ds ON cs.`id_dau_sach` = ds.`id_dau_sach`
-                 INNER JOIN `tai_khoan` tk ON ygh.`id_nguoi_dung` = tk.`id_tai_khoan`
-                 LEFT JOIN `ho_so_nguoi_dung` hs ON tk.`id_tai_khoan` = hs.`id_tai_khoan`
-                 WHERE ygh.`id` = :id FOR UPDATE"
-            );
-            $stmt->execute([':id' => $renewalRequestId]);
-            $req = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$req) {
-                throw new DomainException('Không tìm thấy yêu cầu gia hạn.');
-            }
-            if ($req['trang_thai'] !== 'ChoDuyet') {
-                throw new DomainException("Yêu cầu này không ở trạng thái Chờ duyệt.");
-            }
+            $req = $this->lockPendingRenewal($renewalRequestId);
 
             $updateReq = $this->db->prepare(
                 "UPDATE `yeu_cau_gia_han` 
@@ -1146,11 +1168,14 @@ class LoanRepository
             );
 
             if (!empty($req['email'])) {
-                $this->emailService->enqueueEmail(
+                $title = htmlspecialchars($req['tieu_de'], ENT_QUOTES, 'UTF-8');
+                $safeReason = htmlspecialchars($reason, ENT_QUOTES, 'UTF-8');
+                $due = date('d/m/Y', strtotime($req['han_tra_cu']));
+                $this->emailService->queueLibraryEmail(
                     $req['email'],
                     $req['ho_ten'] ?? 'Sinh viên',
                     "Từ chối gia hạn sách: {$req['tieu_de']}",
-                    "<p>Yêu cầu gia hạn cuốn sách <strong>{$req['tieu_de']}</strong> đã bị từ chối.</p><p><strong>Lý do:</strong> {$reason}</p><p>Vui lòng hoàn trả sách đúng hạn hiện tại ({$req['han_tra_cu']}).</p>",
+                    "<p>Yêu cầu gia hạn cuốn sách <strong>{$title}</strong> đã bị từ chối.</p><p><strong>Lý do:</strong> {$safeReason}</p><p>Vui lòng hoàn trả sách đúng hạn hiện tại ({$due}).</p>",
                     'TuChoiGiaHan',
                     $renewalRequestId
                 );

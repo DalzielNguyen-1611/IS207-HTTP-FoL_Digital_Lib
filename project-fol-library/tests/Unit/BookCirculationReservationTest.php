@@ -24,7 +24,7 @@ use Throwable;
 
 /**
  * BỘ KIỂM THỬ TOÀN DIỆN: QUY TRÌNH MƯỢN, GIỮ, TRẢ VÀ GIA HẠN SÁCH
- * Kiểm thử đầy đủ 23 kịch bản nghiệp vụ theo tài liệu đặc tả
+ * Kiểm thử đầy đủ 24 kịch bản nghiệp vụ theo tài liệu đặc tả
  */
 class BookCirculationReservationTest
 {
@@ -50,7 +50,7 @@ class BookCirculationReservationTest
 
     public function runAll(): void
     {
-        echo ">>> BẮT ĐẦU KIỂM THỬ: Tuần hoàn và Đăng ký giữ sách (23 Kịch bản)\n";
+        echo ">>> BẮT ĐẦU KIỂM THỬ: Tuần hoàn và Đăng ký giữ sách (24 Kịch bản)\n";
 
         // Tạm thời vô hiệu hóa gửi SMTP thật trong quá trình chạy Unit Tests để tránh gửi mail giả lập ra internet
         $origSmtpHost = $_ENV['SMTP_HOST'] ?? null;
@@ -84,6 +84,7 @@ class BookCirculationReservationTest
             'test21_EmailRetryWithExponentialBackoff',
             'test22_WorkdayCalculationAndWeekendDueAdjustment',
             'test23_AdminDynamicSettingsAndRbacEnforcement',
+            'test24_RenewalRejectionAtCounter',
         ];
 
         $passed = 0;
@@ -113,7 +114,7 @@ class BookCirculationReservationTest
         }
 
         echo "\n--------------------------------------------------------------------------------\n";
-        echo "Kết quả kiểm thử Tuần hoàn sách: Đạt {$passed}/23 | Thất bại {$failed}\n";
+        echo "Kết quả kiểm thử Tuần hoàn sách: Đạt {$passed}/24 | Thất bại {$failed}\n";
         if ($failed > 0) {
             exit(1);
         }
@@ -488,10 +489,63 @@ class BookCirculationReservationTest
             throw new \RuntimeException('Duyệt gia hạn thất bại.');
         }
 
+        $check = $this->db->prepare(
+            "SELECT c.han_tra, e.noi_dung_html FROM chi_tiet_muon c
+             JOIN yeu_cau_gia_han r ON r.id_chi_tiet_muon = c.id
+             JOIN lich_su_email e ON e.id_tham_chieu = r.id AND e.loai_email = 'DuyetGiaHan'
+             WHERE r.id = ? AND r.trang_thai = 'DaDuyet'"
+        );
+        $check->execute([$req['renewal_id']]);
+        $row = $check->fetch(PDO::FETCH_ASSOC);
+        if (!$row || $row['han_tra'] !== $req['proposed_due_date']
+            || !str_contains($row['noi_dung_html'], date('d/m/Y', strtotime($row['han_tra'])))) {
+            throw new \RuntimeException('Hạn trả trên phiếu hoặc email sau khi duyệt không đúng.');
+        }
+
         // Kiểm tra chi tiết mượn có số lần gia hạn = 1
         $renewCount = (int)$this->db->query("SELECT `so_lan_gia_han` FROM `chi_tiet_muon` WHERE `id` = {$loan['detail_id']}")->fetchColumn();
         if ($renewCount !== 1) {
             throw new \RuntimeException("Số lần gia hạn phải là 1, thực tế: {$renewCount}");
+        }
+    }
+
+    public function test24_RenewalRejectionAtCounter(): void
+    {
+        $uid = $this->createTestStudent('SV_TC24', 'Sinh viên 24');
+        $book = $this->createTestBookWithCopies('Tác phẩm 24', 1);
+        $loan = $this->loanRepo->createLoan($uid, $book['copies'][0], 30);
+        $req = $this->loanRepo->requestRenewal($loan['detail_id'], $uid, 3);
+        $id = $req['renewal_id'];
+        $staff = $this->getValidStaffId();
+        if (!in_array($id, array_column($this->loanRepo->getPendingRenewals(), 'id'))) {
+            throw new \RuntimeException('Thiếu yêu cầu chờ duyệt tại quầy.');
+        }
+        try {
+            $this->loanRepo->rejectRenewal($id, $staff, '   ');
+            throw new \RuntimeException('Đã chấp nhận lý do trống.');
+        } catch (DomainException $e) {
+            // Phải nhập lý do trước khi từ chối.
+        }
+
+        $this->loanRepo->rejectRenewal($id, $staff, 'Đã có <bạn đọc> khác chờ.');
+        $stmt = $this->db->prepare(
+            "SELECT c.han_tra, e.noi_dung_html FROM yeu_cau_gia_han r
+             JOIN chi_tiet_muon c ON c.id = r.id_chi_tiet_muon
+             JOIN lich_su_email e ON e.id_tham_chieu = r.id AND e.loai_email = 'TuChoiGiaHan'
+             WHERE r.id = ? AND r.trang_thai = 'TuChoi'"
+        );
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row || $row['han_tra'] !== $req['old_due_date']
+            || !str_contains($row['noi_dung_html'], '&lt;bạn đọc&gt;')
+            || in_array($id, array_column($this->loanRepo->getPendingRenewals(), 'id'))) {
+            throw new \RuntimeException('Sai hạn trả, lý do trong email hoặc danh sách chờ sau từ chối.');
+        }
+        try {
+            $this->loanRepo->approveRenewal($id, $staff);
+            throw new \RuntimeException('Đã duyệt lại yêu cầu bị từ chối.');
+        } catch (DomainException $e) {
+            // Yêu cầu chỉ được xử lý một lần.
         }
     }
 
