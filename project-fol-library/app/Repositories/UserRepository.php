@@ -14,6 +14,14 @@ use PDO;
  */
 class UserRepository
 {
+    // Dùng chung cho các truy vấn với bí danh tk (tài khoản) và hs (hồ sơ).
+    public const READER_CODE_SQL = "COALESCE(hs.mssv, CONCAT('ND', LPAD(tk.id_tai_khoan, GREATEST(4, CHAR_LENGTH(tk.id_tai_khoan)), '0')))";
+
+    public static function fallbackReaderId(string $code): ?string
+    {
+        return preg_match('/^ND0*([1-9][0-9]*)$/iD', trim($code), $match) ? $match[1] : null;
+    }
+
     private PDO $db;
 
     public function __construct(?PDO $db = null)
@@ -214,7 +222,7 @@ class UserRepository
                     tk.`id_tai_khoan`, tk.`id_vai_tro`, tk.`email`,
                     tk.`trang_thai`, tk.`created_at`, tk.`updated_at`,
                     vt.`ma_vai_tro`, vt.`ten_vai_tro`,
-                    COALESCE(hs.`mssv`, CONCAT("ND", LPAD(tk.`id_tai_khoan`, 4, "0"))) AS `code`,
+                    ' . self::READER_CODE_SQL . ' AS `code`,
                     COALESCE(hs.`ho_ten`, tk.`email`) AS `name`,
                     hs.`so_dien_thoai`, hs.`anh_dai_dien`,
                     CASE 

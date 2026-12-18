@@ -19,7 +19,7 @@ $dbUsers = $userRepo->getAllUsers();
 // Chuyển đổi dữ liệu từ CSDL fol_library_db sang cấu trúc phục vụ hiển thị
 $users = array_map(static function (array $u): array {
     return [
-        'code' => (string)($u['code'] ?? 'ND' . $u['id_tai_khoan']),
+        'code' => (string)$u['code'],
         'name' => (string)($u['name'] ?? $u['email']),
         'email' => (string)$u['email'],
         'role' => (string)($u['role_slug'] ?? 'student'),
@@ -246,12 +246,6 @@ $statuses = [
                         </tbody>
                     </table>
                 </div>
-
-                <!-- Phạm vi bản thử -->
-                <p class="staff-note">
-                    Chưa xác thực quyền Admin. Trạng thái và thời hạn đình chỉ
-                    là dữ liệu minh họa, không khóa tài khoản thật.
-                </p>
             </section>
         </div>
     </main>
@@ -321,7 +315,7 @@ $statuses = [
     </dialog>
 
     <!-- Tìm kiếm và lọc tài khoản mẫu -->
-    <script src="/assets/js/admin-users.js" defer></script>
+    <script src="/assets/js/admin-users.js?v=<?= filemtime(__DIR__ . '/../../../public/assets/js/admin-users.js') ?>" defer></script>
     <script src="/assets/js/admin-controls.js" defer></script>
 <?php require __DIR__ . '/../partials/footer.php'; ?>
 </body>

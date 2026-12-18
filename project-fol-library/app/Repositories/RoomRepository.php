@@ -529,7 +529,7 @@ class RoomRepository
         $sql = "SELECT 
                     dc.`id_dat_cho`,
                     dc.`ma_dat_cho` AS `id`,
-                    COALESCE(hs.`mssv`, CONCAT('ND', dc.`id_nguoi_dung`)) AS `code`,
+                    " . UserRepository::READER_CODE_SQL . " AS `code`,
                     COALESCE(hs.`ho_ten`, tk.`email`) AS `name`,
                     dc.`ngay_dat` AS `date`,
                     CAST(dc.`id_ca_doc` AS CHAR) AS `shift`,

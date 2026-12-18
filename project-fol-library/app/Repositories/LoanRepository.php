@@ -252,8 +252,9 @@ class LoanRepository
             $params[':borrower'] = $borrowerId;
             $limit = '';
         } elseif (!empty($searchMSSV)) {
-            $where .= " AND (hs.`mssv` = :mssv OR tk.`email` LIKE :email_like OR hs.`ho_ten` LIKE :name_like)";
+            $where .= " AND (hs.`mssv` = :mssv OR (hs.mssv IS NULL AND tk.id_tai_khoan = :reader_id) OR tk.`email` LIKE :email_like OR hs.`ho_ten` LIKE :name_like)";
             $params[':mssv'] = trim($searchMSSV);
+            $params[':reader_id'] = UserRepository::fallbackReaderId($searchMSSV);
             $params[':email_like'] = '%' . trim($searchMSSV) . '%';
             $params[':name_like'] = '%' . trim($searchMSSV) . '%';
         }
@@ -262,7 +263,7 @@ class LoanRepository
                     pm.`id` AS `loan_id`,
                     pm.`ma_phieu`,
                     pm.`id_nguoi_dung`,
-                    COALESCE(hs.`mssv`, CONCAT('ND', tk.`id_tai_khoan`)) AS `student_code`,
+                    " . UserRepository::READER_CODE_SQL . " AS `student_code`,
                     COALESCE(hs.`ho_ten`, tk.`email`) AS `student_name`,
                     tk.`id_vai_tro`,
                     ds.`tieu_de` AS `book_title`,
@@ -295,12 +296,12 @@ class LoanRepository
     {
         $stmt = $this->db->prepare(
             "SELECT tk.id_tai_khoan AS id, tk.email, COALESCE(hs.ho_ten, tk.email) AS name,
-                    COALESCE(hs.mssv, CONCAT('ND', tk.id_tai_khoan)) AS code
+                    " . UserRepository::READER_CODE_SQL . " AS code
              FROM tai_khoan tk LEFT JOIN ho_so_nguoi_dung hs ON hs.id_tai_khoan = tk.id_tai_khoan
-             WHERE hs.mssv = :code OR (hs.mssv IS NULL AND CONCAT('ND', tk.id_tai_khoan) = :fallback)
+             WHERE hs.mssv = :code OR (hs.mssv IS NULL AND tk.id_tai_khoan = :fallback)
              ORDER BY hs.mssv IS NULL LIMIT 1"
         );
-        $stmt->execute([':code' => $code, ':fallback' => $code]);
+        $stmt->execute([':code' => trim($code), ':fallback' => UserRepository::fallbackReaderId($code)]);
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
@@ -857,7 +858,7 @@ class LoanRepository
     public function getPendingRenewals(): array
     {
         return $this->db->query(
-            "SELECT r.id, h.mssv AS student_code, h.ho_ten AS student_name,
+            "SELECT r.id, " . UserRepository::READER_CODE_SQL . " AS student_code, COALESCE(hs.ho_ten, tk.email) AS student_name,
                     d.tieu_de AS book_title, c.id_cuon_sach AS book_copy,
                     r.han_tra_cu AS due_date, r.han_tra_de_xuat AS proposed_date,
                     r.so_ngay_yeu_cau AS days, r.ghi_chu_sinh_vien AS note
@@ -865,7 +866,8 @@ class LoanRepository
              JOIN chi_tiet_muon c ON c.id = r.id_chi_tiet_muon
              JOIN cuon_sach s ON s.id_cuon_sach = c.id_cuon_sach
              JOIN dau_sach d ON d.id_dau_sach = s.id_dau_sach
-             LEFT JOIN ho_so_nguoi_dung h ON h.id_tai_khoan = r.id_nguoi_dung
+             JOIN tai_khoan tk ON tk.id_tai_khoan = r.id_nguoi_dung
+             LEFT JOIN ho_so_nguoi_dung hs ON hs.id_tai_khoan = tk.id_tai_khoan
              WHERE r.trang_thai = 'ChoDuyet' AND c.trang_thai = 'DangMuon'
              ORDER BY r.created_at, r.id"
         )->fetchAll(PDO::FETCH_ASSOC);

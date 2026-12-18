@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../app/Repositories/SettingsRepository.php';
 require_once __DIR__ . '/../../app/Services/WorkdayService.php';
 require_once __DIR__ . '/../../app/Services/EmailNotificationService.php';
 require_once __DIR__ . '/../../app/Repositories/ReservationRepository.php';
+require_once __DIR__ . '/../../app/Repositories/UserRepository.php';
 require_once __DIR__ . '/../../app/Repositories/LoanRepository.php';
 
 use App\Core\Database;

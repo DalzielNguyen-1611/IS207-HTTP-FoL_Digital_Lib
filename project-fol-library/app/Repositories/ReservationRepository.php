@@ -416,15 +416,16 @@ class ReservationRepository
         $whereSql = "WHERE ycu.`trang_thai` = 'ChoNhan' AND ycu.`thoi_gian_het_han` > NOW()";
 
         if (!empty($mssv)) {
-            $whereSql .= " AND (hs.`mssv` = :mssv OR tk.`email` LIKE :mssv_like)";
+            $whereSql .= " AND (hs.`mssv` = :mssv OR (hs.mssv IS NULL AND tk.id_tai_khoan = :reader_id) OR tk.`email` LIKE :mssv_like)";
             $params[':mssv'] = trim($mssv);
+            $params[':reader_id'] = UserRepository::fallbackReaderId($mssv);
             $params[':mssv_like'] = '%' . trim($mssv) . '%';
         }
 
         $sql = "SELECT 
                     ycu.`id` AS `reservation_id`,
                     ycu.`id_nguoi_dung`,
-                    COALESCE(hs.`mssv`, CONCAT('ND', tk.`id_tai_khoan`)) AS `student_code`,
+                    " . UserRepository::READER_CODE_SQL . " AS `student_code`,
                     COALESCE(hs.`ho_ten`, tk.`email`) AS `student_name`,
                     ds.`tieu_de` AS `book_title`,
                     ycu.`id_cuon_sach` AS `book_copy`,

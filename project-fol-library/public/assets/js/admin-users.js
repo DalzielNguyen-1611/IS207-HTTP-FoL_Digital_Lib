@@ -21,12 +21,13 @@ function normalizeUserText(value) {
 // Kết hợp từ khóa, vai trò và trạng thái.
 function filterUsers() {
   const keyword = normalizeUserText(userKeyword.value)
+  const readerCode = keyword.replace(/^nd(\d+)$/, (_, id) => 'nd' + id.padStart(4, '0'))
   let count = 0
 
   userRows.forEach((row) => {
-    const matchesKeyword = normalizeUserText(
-      row.dataset.search ?? ''
-    ).includes(keyword)
+    const searchText = normalizeUserText(row.dataset.search ?? '')
+    const matchesKeyword = searchText.includes(keyword) ||
+      (readerCode !== keyword && searchText.startsWith(readerCode + ' '))
 
     const matchesRole =
       userRoleFilter.value === '' ||
